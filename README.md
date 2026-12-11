@@ -41,6 +41,8 @@ obs-apk-ctl launch flutter   # Interfaz móvil Flutter Studio
 2. La escena activa por defecto es **`DualCam Nativa (Simultánea)`**.
 3. Si el HAL Camera2 de tu teléfono soporta sesiones concurrentes (`CameraManager.getConcurrentCameraIds()`), **ambas cámaras (trasera + frontal en recuadro dorado) se encenderán al instante con 0% de carga de CPU**.
 
+> **Limitación verificada (TECNO KL6 / MediaTek MT6768):** el HAL Camera2 devuelve `getConcurrentCameraIds() = []` y el driver solo permite una cámara abierta por app de terceros. Ningún parche en la APK puede saltarse esto; la segunda cámara falla en `openCamera()` y el código vuelve a modo de una cámara. Comprueba tu equipo con `adb shell dumpsys media.camera | grep -i -A3 concurrent`. Si no lista combinaciones, usa el Modo B.
+
 #### Modo B — Puente Hardware Termux (`dualcam-hw`) para HALs restringidos (ej. MediaTek / Transsion)
 Muchos procesadores bloquean abrir cámara frontal y trasera a la vez desde una misma app estándar. Para superarlo sin perder fluidez:
 1. Activa **Depuración Inalámbrica** en Android y verifica `adb devices` en Termux.
