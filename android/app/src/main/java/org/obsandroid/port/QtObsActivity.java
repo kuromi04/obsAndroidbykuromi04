@@ -142,6 +142,7 @@ public final class QtObsActivity extends QtActivity {
         } catch (Exception e) {
             Log.e("QtObsActivity", "Failed to extract OBS assets", e);
         }
+        ObsHost.ensureKuromiDefaultDualCam(this);
     }
 
     public static String resolveContentUri(String uri) { return ObsHost.resolveContentUri(uri); }

@@ -1,31 +1,31 @@
 <!DOCTYPE html><html lang='es'><head><meta charset='utf-8'>
 <meta name='viewport' content='width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no'>
-<title>OBS Studio - Control Remoto Web</title><link rel='icon' type='image/png' href='/logo.png'><style>
-:root{--bg:#0f172a;--card:#1e293b;--accent:#2563eb;--red:#dc2626;--green:#16a34a;--text:#f8fafc;--muted:#94a3b8;--line:#334155}
+<title>obsAndroidbykuromi04 - Control Remoto Web</title><link rel='icon' type='image/png' href='/logo.png'><style>
+:root{--bg:#0d0c0e;--card:#161418;--accent:#d4af37;--red:#d93848;--green:#c8a96a;--text:#f5f0eb;--muted:#a89f96;--line:#3a333c}
 *{box-sizing:border-box;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
 body{margin:0;background:var(--bg);color:var(--text);padding:12px;max-width:980px;margin:auto}
 header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;background:var(--card);padding:12px 14px;border-radius:12px;margin-bottom:12px}
 .brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:17px}
 .brand img{width:28px;height:28px;border-radius:50%}
-.pill{font-size:12px;padding:4px 10px;border-radius:999px;background:#334155;color:var(--muted);font-weight:600}
+.pill{font-size:12px;padding:4px 10px;border-radius:999px;background:#211e24;color:var(--muted);font-weight:600}
 .pill.live{background:var(--red);color:#fff}.pill.rec{background:#d97706;color:#fff}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(135px,1fr));gap:8px}
 .card{background:var(--card);border-radius:12px;padding:12px;margin-bottom:12px}
 h2{margin:0 0 10px;font-size:12px;text-transform:uppercase;letter-spacing:.7px;color:var(--muted)}
-button{border:none;border-radius:8px;padding:10px 12px;font-size:13px;font-weight:600;color:#fff;background:#334155;cursor:pointer;touch-action:manipulation}
-button:active{transform:scale(.97)}button.active{background:var(--red)}button.preview{background:var(--green);color:#fff}
-button.primary{background:var(--accent)}button.danger{background:var(--red)}
+button{border:1px solid var(--line);border-radius:8px;padding:10px 12px;font-size:13px;font-weight:600;color:var(--text);background:#211e24;cursor:pointer;touch-action:manipulation}
+button:active{transform:scale(.97)}button.active{background:#9e3b53;border-color:#c96a80;color:#fff}button.preview{background:var(--green);color:#120f08}
+button.primary{background:var(--accent);color:#120f08;border-color:#e6c767}button.danger{background:var(--red);color:#fff}
 .controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
 .row{display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}.row:last-child{border:none}
 .row .name{flex:1;min-width:110px;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 input[type=range]{flex:1.4;accent-color:var(--accent);height:26px}
-input[type=text],input[type=number],select{background:#0f172a;color:#f8fafc;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:14px}
-.monitor{width:100%;max-height:320px;object-fit:contain;background:#020617;border-radius:10px;border:1px solid var(--line);display:block}
+input[type=text],input[type=number],select{background:#0d0c0e;color:#f5f0eb;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:14px}
+.monitor{width:100%;max-height:320px;object-fit:contain;background:#080709;border-radius:10px;border:1px solid var(--line);display:block}
 .tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}.tab-pane{display:none}.tab-pane.show{display:block}
-.score-box{display:flex;align-items:center;justify-content:center;gap:14px;font-size:20px;font-weight:700;padding:8px;background:#0f172a;border-radius:8px;margin-bottom:8px}
-.res-item{display:block;width:100%;text-align:left;margin-top:6px;background:#0f172a;border:1px solid var(--line);font-weight:400}
+.score-box{display:flex;align-items:center;justify-content:center;gap:14px;font-size:20px;font-weight:700;padding:8px;background:#0d0c0e;border-radius:8px;margin-bottom:8px;border:1px solid var(--line);color:var(--accent)}
+.res-item{display:block;width:100%;text-align:left;margin-top:6px;background:#0d0c0e;border:1px solid var(--line);font-weight:400}
 </style></head><body>
-<header><div class='brand'><img src='/logo.png' alt='OBS'/>OBS Studio Android - Control Remoto</div>
+<header><div class='brand'><img src='/logo.png' alt='OBS'/>obsAndroidbykuromi04 · Studio Noir</div>
 <div style='display:flex;gap:6px;flex-wrap:wrap'><span id='stLive' class='pill'>OFFLINE</span>
 <span id='stRec' class='pill'>NO GRAB</span><span id='stFps' class='pill'>-- FPS</span></div></header>
 <div class='card'><div style='display:flex;justify-content:space-between;align-items:center;margin-bottom:8px'>

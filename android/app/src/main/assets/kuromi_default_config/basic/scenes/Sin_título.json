@@ -1,0 +1,469 @@
+{
+  "name": "Kuromi04 DualCam Studio",
+  "current_scene": "DualCam Nativa (Simultánea)",
+  "current_program_scene": "DualCam Nativa (Simultánea)",
+  "current_transition": "Fundido",
+  "android_current_transition_id": "fade_transition",
+  "transition_duration": 300,
+  "transitions": [
+    {
+      "name": "Fundido",
+      "id": "fade_transition",
+      "settings": {}
+    }
+  ],
+  "groups": [],
+  "scene_order": [
+    {
+      "name": "DualCam Nativa (Simultánea)"
+    },
+    {
+      "name": "DualCam Hardware (Termux Bridge)"
+    },
+    {
+      "name": "Cámara Trasera (Principal)"
+    },
+    {
+      "name": "Cámara Frontal (Selfie)"
+    }
+  ],
+  "sources": [
+    {
+      "id": "color_source_v3",
+      "name": "Fondo Noir Obsidiana",
+      "uuid": "11111111-0404-4000-8000-000000000001",
+      "settings": {
+        "color": 4279045133,
+        "width": 1280,
+        "height": 720
+      }
+    },
+    {
+      "id": "color_source_v3",
+      "name": "Marco Champagne Gold",
+      "uuid": "11111111-0404-4000-8000-000000000002",
+      "settings": {
+        "color": 4281839572,
+        "width": 1280,
+        "height": 720
+      }
+    },
+    {
+      "id": "android_camera",
+      "name": "Cámara Trasera (GPU)",
+      "uuid": "11111111-0404-4000-8000-000000000003",
+      "settings": {
+        "device_id": "back",
+        "enabled": true,
+        "auto_fit": false
+      }
+    },
+    {
+      "id": "android_camera",
+      "name": "Cámara Frontal (GPU)",
+      "uuid": "11111111-0404-4000-8000-000000000004",
+      "settings": {
+        "device_id": "front",
+        "enabled": true,
+        "auto_fit": false
+      }
+    },
+    {
+      "id": "android_microphone",
+      "name": "Micrófono Principal",
+      "uuid": "11111111-0404-4000-8000-000000000005",
+      "settings": {
+        "enabled": true
+      }
+    },
+    {
+      "id": "ffmpeg_source",
+      "name": "DualCam Bridge · Trasera (UDP 5000)",
+      "uuid": "11111111-0404-4000-8000-000000000006",
+      "muted": true,
+      "settings": {
+        "input": "udp://127.0.0.1:5000",
+        "input_format": "mpegts",
+        "is_local_file": false,
+        "close_when_inactive": true,
+        "hw_decode": true,
+        "restart_on_activate": true,
+        "buffering_mb": 0,
+        "reconnect_delay_sec": 1
+      }
+    },
+    {
+      "id": "ffmpeg_source",
+      "name": "DualCam Bridge · Frontal (UDP 5001)",
+      "uuid": "11111111-0404-4000-8000-000000000007",
+      "muted": true,
+      "settings": {
+        "input": "udp://127.0.0.1:5001",
+        "input_format": "mpegts",
+        "is_local_file": false,
+        "close_when_inactive": true,
+        "hw_decode": true,
+        "restart_on_activate": true,
+        "buffering_mb": 0,
+        "reconnect_delay_sec": 1
+      }
+    },
+    {
+      "id": "scene",
+      "name": "DualCam Nativa (Simultánea)",
+      "uuid": "22222222-0404-4000-8000-000000000001",
+      "settings": {
+        "id_counter": 5,
+        "custom_size": false,
+        "items": [
+          {
+            "id": 1,
+            "name": "Fondo Noir Obsidiana",
+            "source_uuid": "11111111-0404-4000-8000-000000000001",
+            "visible": true,
+            "locked": true,
+            "align": 5,
+            "pos": {
+              "x": 0.0,
+              "y": 0.0
+            },
+            "scale": {
+              "x": 1.0,
+              "y": 1.0
+            },
+            "bounds_type": 1,
+            "bounds_align": 0,
+            "bounds": {
+              "x": 1280.0,
+              "y": 720.0
+            }
+          },
+          {
+            "id": 2,
+            "name": "Cámara Trasera (GPU)",
+            "source_uuid": "11111111-0404-4000-8000-000000000003",
+            "visible": true,
+            "locked": false,
+            "align": 5,
+            "pos": {
+              "x": 0.0,
+              "y": 0.0
+            },
+            "scale": {
+              "x": 1.0,
+              "y": 1.0
+            },
+            "bounds_type": 2,
+            "bounds_align": 0,
+            "bounds": {
+              "x": 1280.0,
+              "y": 720.0
+            }
+          },
+          {
+            "id": 3,
+            "name": "Marco Champagne Gold",
+            "source_uuid": "11111111-0404-4000-8000-000000000002",
+            "visible": true,
+            "locked": false,
+            "align": 5,
+            "pos": {
+              "x": 856.0,
+              "y": 446.0
+            },
+            "scale": {
+              "x": 1.0,
+              "y": 1.0
+            },
+            "bounds_type": 1,
+            "bounds_align": 0,
+            "bounds": {
+              "x": 392.0,
+              "y": 242.0
+            }
+          },
+          {
+            "id": 4,
+            "name": "Cámara Frontal (GPU)",
+            "source_uuid": "11111111-0404-4000-8000-000000000004",
+            "visible": true,
+            "locked": false,
+            "align": 5,
+            "pos": {
+              "x": 860.0,
+              "y": 450.0
+            },
+            "scale": {
+              "x": 1.0,
+              "y": 1.0
+            },
+            "bounds_type": 2,
+            "bounds_align": 0,
+            "bounds": {
+              "x": 384.0,
+              "y": 234.0
+            }
+          },
+          {
+            "id": 5,
+            "name": "Micrófono Principal",
+            "source_uuid": "11111111-0404-4000-8000-000000000005",
+            "visible": true,
+            "locked": false,
+            "align": 5,
+            "pos": {
+              "x": 0.0,
+              "y": 0.0
+            },
+            "scale": {
+              "x": 1.0,
+              "y": 1.0
+            },
+            "bounds_type": 0,
+            "bounds_align": 0,
+            "bounds": {
+              "x": 0.0,
+              "y": 0.0
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "scene",
+      "name": "DualCam Hardware (Termux Bridge)",
+      "uuid": "22222222-0404-4000-8000-000000000002",
+      "settings": {
+        "id_counter": 5,
+        "custom_size": false,
+        "items": [
+          {
+            "id": 1,
+            "name": "Fondo Noir Obsidiana",
+            "source_uuid": "11111111-0404-4000-8000-000000000001",
+            "visible": true,
+            "locked": true,
+            "align": 5,
+            "pos": {
+              "x": 0.0,
+              "y": 0.0
+            },
+            "scale": {
+              "x": 1.0,
+              "y": 1.0
+            },
+            "bounds_type": 1,
+            "bounds_align": 0,
+            "bounds": {
+              "x": 1280.0,
+              "y": 720.0
+            }
+          },
+          {
+            "id": 2,
+            "name": "DualCam Bridge · Trasera (UDP 5000)",
+            "source_uuid": "11111111-0404-4000-8000-000000000006",
+            "visible": true,
+            "locked": false,
+            "align": 5,
+            "pos": {
+              "x": 0.0,
+              "y": 0.0
+            },
+            "scale": {
+              "x": 1.0,
+              "y": 1.0
+            },
+            "bounds_type": 2,
+            "bounds_align": 0,
+            "bounds": {
+              "x": 1280.0,
+              "y": 720.0
+            }
+          },
+          {
+            "id": 3,
+            "name": "Marco Champagne Gold",
+            "source_uuid": "11111111-0404-4000-8000-000000000002",
+            "visible": true,
+            "locked": false,
+            "align": 5,
+            "pos": {
+              "x": 856.0,
+              "y": 446.0
+            },
+            "scale": {
+              "x": 1.0,
+              "y": 1.0
+            },
+            "bounds_type": 1,
+            "bounds_align": 0,
+            "bounds": {
+              "x": 392.0,
+              "y": 242.0
+            }
+          },
+          {
+            "id": 4,
+            "name": "DualCam Bridge · Frontal (UDP 5001)",
+            "source_uuid": "11111111-0404-4000-8000-000000000007",
+            "visible": true,
+            "locked": false,
+            "align": 5,
+            "pos": {
+              "x": 860.0,
+              "y": 450.0
+            },
+            "scale": {
+              "x": 1.0,
+              "y": 1.0
+            },
+            "bounds_type": 2,
+            "bounds_align": 0,
+            "bounds": {
+              "x": 384.0,
+              "y": 234.0
+            }
+          },
+          {
+            "id": 5,
+            "name": "Micrófono Principal",
+            "source_uuid": "11111111-0404-4000-8000-000000000005",
+            "visible": true,
+            "locked": false,
+            "align": 5,
+            "pos": {
+              "x": 0.0,
+              "y": 0.0
+            },
+            "scale": {
+              "x": 1.0,
+              "y": 1.0
+            },
+            "bounds_type": 0,
+            "bounds_align": 0,
+            "bounds": {
+              "x": 0.0,
+              "y": 0.0
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "scene",
+      "name": "Cámara Trasera (Principal)",
+      "uuid": "22222222-0404-4000-8000-000000000003",
+      "settings": {
+        "id_counter": 2,
+        "custom_size": false,
+        "items": [
+          {
+            "id": 1,
+            "name": "Cámara Trasera (GPU)",
+            "source_uuid": "11111111-0404-4000-8000-000000000003",
+            "visible": true,
+            "locked": false,
+            "align": 5,
+            "pos": {
+              "x": 0.0,
+              "y": 0.0
+            },
+            "scale": {
+              "x": 1.0,
+              "y": 1.0
+            },
+            "bounds_type": 2,
+            "bounds_align": 0,
+            "bounds": {
+              "x": 1280.0,
+              "y": 720.0
+            }
+          },
+          {
+            "id": 2,
+            "name": "Micrófono Principal",
+            "source_uuid": "11111111-0404-4000-8000-000000000005",
+            "visible": true,
+            "locked": false,
+            "align": 5,
+            "pos": {
+              "x": 0.0,
+              "y": 0.0
+            },
+            "scale": {
+              "x": 1.0,
+              "y": 1.0
+            },
+            "bounds_type": 0,
+            "bounds_align": 0,
+            "bounds": {
+              "x": 0.0,
+              "y": 0.0
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "scene",
+      "name": "Cámara Frontal (Selfie)",
+      "uuid": "22222222-0404-4000-8000-000000000004",
+      "settings": {
+        "id_counter": 2,
+        "custom_size": false,
+        "items": [
+          {
+            "id": 1,
+            "name": "Cámara Frontal (GPU)",
+            "source_uuid": "11111111-0404-4000-8000-000000000004",
+            "visible": true,
+            "locked": false,
+            "align": 5,
+            "pos": {
+              "x": 0.0,
+              "y": 0.0
+            },
+            "scale": {
+              "x": 1.0,
+              "y": 1.0
+            },
+            "bounds_type": 2,
+            "bounds_align": 0,
+            "bounds": {
+              "x": 1280.0,
+              "y": 720.0
+            }
+          },
+          {
+            "id": 2,
+            "name": "Micrófono Principal",
+            "source_uuid": "11111111-0404-4000-8000-000000000005",
+            "visible": true,
+            "locked": false,
+            "align": 5,
+            "pos": {
+              "x": 0.0,
+              "y": 0.0
+            },
+            "scale": {
+              "x": 1.0,
+              "y": 1.0
+            },
+            "bounds_type": 0,
+            "bounds_align": 0,
+            "bounds": {
+              "x": 0.0,
+              "y": 0.0
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "resolution": {
+    "x": 1280,
+    "y": 720
+  },
+  "version": 2
+}

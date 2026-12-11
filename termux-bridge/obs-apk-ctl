@@ -1,0 +1,297 @@
+#!/data/data/com.termux/files/usr/bin/python3
+"""
+obs-apk-ctl — Cliente CLI ultraligero (sin dependencias externas) para controlar
+OBS Studio Android APK (v0.6.0+) y OBS Termux-X11 vía OBS WebSocket v5 (puerto 4455).
+
+Uso:
+  obs-apk-ctl set-token <TOKEN_DEL_QR_O_URL>
+  obs-apk-ctl status
+  obs-apk-ctl scenes
+  obs-apk-ctl scene "<Nombre de Escena>"
+  obs-apk-ctl stream <start|stop|toggle>
+  obs-apk-ctl record <start|stop|toggle>
+  obs-apk-ctl launch [compose|qt|flutter]
+"""
+
+import base64
+import hashlib
+import json
+import os
+import socket
+import struct
+import subprocess
+import sys
+import urllib.parse
+import uuid
+from pathlib import Path
+
+CONFIG_FILE = Path.home() / ".config" / "obs-apk-ctl.json"
+
+
+def load_config():
+    cfg = {"host": "127.0.0.1", "port": 4455, "token": ""}
+    if CONFIG_FILE.exists():
+        try:
+            cfg.update(json.loads(CONFIG_FILE.read_text(encoding="utf-8")))
+        except Exception:
+            pass
+    if os.environ.get("OBS_WS_TOKEN"):
+        cfg["token"] = os.environ["OBS_WS_TOKEN"]
+    if os.environ.get("OBS_WS_PORT"):
+        cfg["port"] = int(os.environ["OBS_WS_PORT"])
+    if os.environ.get("OBS_WS_HOST"):
+        cfg["host"] = os.environ["OBS_WS_HOST"]
+    return cfg
+
+
+def save_token(raw_input: str):
+    token = raw_input.strip()
+    if "token=" in token:
+        token = token.split("token=", 1)[1].split("&", 1)[0].strip()
+    CONFIG_FILE.parent.mkdir(parents=True, exist_ok=True)
+    cfg = load_config()
+    cfg["token"] = token
+    CONFIG_FILE.write_text(json.dumps(cfg, indent=2), encoding="utf-8")
+    os.chmod(CONFIG_FILE, 0o600)
+    print(f"Token guardado en {CONFIG_FILE} ({len(token)} caracteres).")
+
+
+class MiniObsWsV5:
+    def __init__(self, host: str, port: int, password: str = ""):
+        self.host = host
+        self.port = port
+        self.password = password
+        self.sock = None
+
+    def connect(self):
+        self.sock = socket.create_connection((self.host, self.port), timeout=4.0)
+        key = base64.b64encode(os.urandom(16)).decode("ascii")
+        req = (
+            f"GET / HTTP/1.1\r\n"
+            f"Host: {self.host}:{self.port}\r\n"
+            f"Upgrade: websocket\r\n"
+            f"Connection: Upgrade\r\n"
+            f"Sec-WebSocket-Key: {key}\r\n"
+            f"Sec-WebSocket-Version: 13\r\n"
+            f"Sec-WebSocket-Protocol: obswebsocket.json\r\n\r\n"
+        )
+        self.sock.sendall(req.encode("ascii"))
+        buf = b""
+        while b"\r\n\r\n" not in buf:
+            chunk = self.sock.recv(1024)
+            if not chunk:
+                raise ConnectionError("Conexión cerrada durante handshake HTTP")
+            buf += chunk
+        header, rest = buf.split(b"\r\n\r\n", 1)
+        if b"101" not in header.split(b"\r\n", 1)[0]:
+            raise ConnectionError(f"Handshake WebSocket rechazado: {header.decode(errors='replace')}")
+        self._rx_buf = bytearray(rest)
+
+        hello = self.recv_json()
+        if hello.get("op") != 0:
+            raise RuntimeError(f"Se esperaba Hello (op=0), llegó: {hello}")
+
+        auth_obj = hello.get("d", {}).get("authentication")
+        identify_d = {"rpcVersion": 1, "eventSubscriptions": 0}
+        if auth_obj:
+            if not self.password:
+                raise PermissionError(
+                    "OBS WebSocket requiere token/contraseña.\n"
+                    "En la APK abre: Herramientas -> Salidas y Red -> Control Remoto Web (QR)\n"
+                    "Copia la URL o el token y ejecuta: obs-apk-ctl set-token '<URL_o_TOKEN>'"
+                )
+            salt = auth_obj["salt"]
+            challenge = auth_obj["challenge"]
+            secret = base64.b64encode(
+                hashlib.sha256((self.password + salt).encode("utf-8")).digest()
+            ).decode("ascii")
+            auth_resp = base64.b64encode(
+                hashlib.sha256((secret + challenge).encode("utf-8")).digest()
+            ).decode("ascii")
+            identify_d["authentication"] = auth_resp
+
+        self.send_json({"op": 1, "d": identify_d})
+        identified = self.recv_json()
+        if identified.get("op") != 2:
+            raise PermissionError(f"Autenticación fallida o respuesta inesperada: {identified}")
+
+    def _read_exact(self, n: int) -> bytes:
+        while len(self._rx_buf) < n:
+            chunk = self.sock.recv(4096)
+            if not chunk:
+                raise EOFError("Socket WebSocket cerrado")
+            self._rx_buf.extend(chunk)
+        out = bytes(self._rx_buf[:n])
+        del self._rx_buf[:n]
+        return out
+
+    def send_frame(self, opcode: int, payload: bytes):
+        mask_key = os.urandom(4)
+        header = bytearray([0x80 | (opcode & 0x0F)])
+        length = len(payload)
+        if length < 126:
+            header.append(0x80 | length)
+        elif length < 65536:
+            header.append(0x80 | 126)
+            header.extend(struct.pack("!H", length))
+        else:
+            header.append(0x80 | 127)
+            header.extend(struct.pack("!Q", length))
+        masked = bytes(b ^ mask_key[i % 4] for i, b in enumerate(payload))
+        self.sock.sendall(bytes(header) + mask_key + masked)
+
+    def recv_frame(self):
+        while True:
+            b1, b2 = self._read_exact(2)
+            opcode = b1 & 0x0F
+            masked = (b2 & 0x80) != 0
+            length = b2 & 0x7F
+            if length == 126:
+                length = struct.unpack("!H", self._read_exact(2))[0]
+            elif length == 127:
+                length = struct.unpack("!Q", self._read_exact(8))[0]
+            mask_key = self._read_exact(4) if masked else None
+            payload = self._read_exact(length)
+            if masked and mask_key:
+                payload = bytes(b ^ mask_key[i % 4] for i, b in enumerate(payload))
+            if opcode == 0x9:  # Ping
+                self.send_frame(0xA, payload)
+                continue
+            if opcode == 0x8:  # Close
+                code = struct.unpack("!H", payload[:2])[0] if len(payload) >= 2 else 1000
+                reason = payload[2:].decode("utf-8", errors="replace") if len(payload) > 2 else ""
+                raise ConnectionError(f"OBS cerró conexión (código {code}: {reason})")
+            if opcode == 0x1:
+                return payload.decode("utf-8")
+
+    def send_json(self, obj: dict):
+        self.send_frame(0x1, json.dumps(obj).encode("utf-8"))
+
+    def recv_json(self) -> dict:
+        while True:
+            msg = json.loads(self.recv_frame())
+            if msg.get("op") == 5:  # Ignorar eventos asíncronos
+                continue
+            return msg
+
+    def request(self, req_type: str, req_data: dict = None) -> dict:
+        req_id = str(uuid.uuid4())[:8]
+        payload = {"op": 6, "d": {"requestType": req_type, "requestId": req_id}}
+        if req_data:
+            payload["d"]["requestData"] = req_data
+        self.send_json(payload)
+        while True:
+            resp = self.recv_json()
+            if resp.get("op") == 7 and resp.get("d", {}).get("requestId") == req_id:
+                return resp["d"]
+
+    def close(self):
+        if self.sock:
+            try:
+                self.send_frame(0x8, b"")
+                self.sock.close()
+            except Exception:
+                pass
+
+
+def launch_apk(mode: str = "compose"):
+    mode = (mode or "compose").strip().lower()
+    launcher = "org.obsandroid.port/org.obsandroid.port.LauncherActivity"
+    direct = {
+        "compose": "org.obsandroid.port/org.obsandroid.port.ComposeStudioActivity",
+        "flutter": "org.obsandroid.port/org.obsandroid.port.FlutterStudioActivity",
+        "qt": "org.obsandroid.port/org.obsandroid.port.QtObsActivity",
+    }
+    # Primero lanza a través de LauncherActivity pasando el extra ui_mode (siempre exportado)
+    cmd = ["am", "start", "--user", "0", "-n", launcher]
+    if mode in ("compose", "flutter", "qt"):
+        cmd.extend(["--es", "ui_mode", mode])
+    res = subprocess.run(cmd, capture_output=True, text=True)
+    if res.returncode == 0 and "Exception" not in (res.stderr + res.stdout):
+        print(f"obsAndroidbykuromi04 iniciada en modo '{mode}'.")
+        return
+    # Fallback directo a la Activity exportada
+    comp = direct.get(mode, direct["compose"])
+    res2 = subprocess.run(["am", "start", "--user", "0", "-n", comp], capture_output=True, text=True)
+    if res2.returncode == 0 and "Exception" not in (res2.stderr + res2.stdout):
+        print(f"obsAndroidbykuromi04 iniciada ({comp}).")
+    else:
+        print(f"No se pudo abrir con 'am start': {res2.stderr or res2.stdout}", file=sys.stderr)
+        sys.exit(1)
+
+
+def main():
+    if len(sys.argv) < 2 or sys.argv[1] in ("-h", "--help", "help"):
+        print(__doc__.strip())
+        sys.exit(0)
+
+    cmd = sys.argv[1]
+    if cmd == "set-token":
+        if len(sys.argv) < 3:
+            print("Uso: obs-apk-ctl set-token '<TOKEN_O_URL>'", file=sys.stderr)
+            sys.exit(1)
+        save_token(sys.argv[2])
+        return
+
+    if cmd == "launch":
+        launch_apk(sys.argv[2] if len(sys.argv) > 2 else "launcher")
+        return
+
+    cfg = load_config()
+    ws = MiniObsWsV5(cfg["host"], cfg["port"], cfg["token"])
+    try:
+        ws.connect()
+        if cmd == "status":
+            ver = ws.request("GetVersion").get("responseData", {})
+            stats = ws.request("GetStats").get("responseData", {})
+            scenes = ws.request("GetSceneList").get("responseData", {})
+            rec = ws.request("GetRecordStatus").get("responseData", {})
+            print(f"OBS Versión   : {ver.get('obsVersion', '?')} ({ver.get('platformDescription', '?')})")
+            print(f"Escena Activa : {scenes.get('currentProgramSceneName', '?')}")
+            print(f"FPS Activos   : {stats.get('activeFps', 0):.1f} FPS")
+            print(f"Uso CPU / RAM : {stats.get('cpuUsage', 0):.1f}% CPU | {stats.get('memoryUsage', 0):.1f} MB")
+            print(f"Grabando      : {'SÍ' if rec.get('outputActive') else 'NO'}")
+        elif cmd == "scenes":
+            data = ws.request("GetSceneList").get("responseData", {})
+            cur = data.get("currentProgramSceneName", "")
+            for s in data.get("scenes", []):
+                name = s.get("sceneName", "")
+                mark = "-> [ACTIVA]" if name == cur else "  "
+                print(f"{mark} {name}")
+        elif cmd == "scene":
+            if len(sys.argv) < 3:
+                print("Uso: obs-apk-ctl scene '<Nombre de Escena>'", file=sys.stderr)
+                sys.exit(1)
+            target = sys.argv[2]
+            r = ws.request("SetCurrentProgramScene", {"sceneName": target})
+            if r.get("requestStatus", {}).get("result"):
+                print(f"Escena cambiada a: {target}")
+            else:
+                print(f"Error al cambiar escena: {r}", file=sys.stderr)
+                sys.exit(1)
+        elif cmd in ("record", "stream"):
+            action = sys.argv[2] if len(sys.argv) > 2 else "toggle"
+            prefix = "Record" if cmd == "record" else "Stream"
+            req_map = {
+                "start": f"Start{prefix}",
+                "stop": f"Stop{prefix}",
+                "toggle": f"Toggle{prefix}",
+            }
+            req_name = req_map.get(action)
+            if not req_name:
+                print(f"Acción inválida: {action} (usa start|stop|toggle)", file=sys.stderr)
+                sys.exit(1)
+            r = ws.request(req_name)
+            print(f"{req_name}: {'OK' if r.get('requestStatus', {}).get('result') else r}")
+        else:
+            print(f"Comando desconocido: {cmd}\nUsa 'obs-apk-ctl --help'", file=sys.stderr)
+            sys.exit(1)
+    except Exception as e:
+        print(f"Error conectando a OBS ({cfg['host']}:{cfg['port']}): {e}", file=sys.stderr)
+        sys.exit(1)
+    finally:
+        ws.close()
+
+
+if __name__ == "__main__":
+    main()

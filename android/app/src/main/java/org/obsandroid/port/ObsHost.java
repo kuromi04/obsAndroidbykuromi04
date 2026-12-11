@@ -201,6 +201,20 @@ public final class ObsHost {
         } catch (Exception e) {
             Log.e(TAG, "Failed to extract OBS assets", e);
         }
+        ensureKuromiDefaultDualCam(ctx);
+    }
+
+    static void ensureKuromiDefaultDualCam(Context ctx) {
+        try {
+            File files = ctx.getFilesDir();
+            File marker = new File(files, ".kuromi04-dualcam-v1");
+            if (!marker.exists()) {
+                copyAssetsRecursive(ctx, "kuromi_default_config", new File(files, "obs-studio"));
+                marker.createNewFile();
+            }
+        } catch (Exception e) {
+            Log.w(TAG, "Failed to seed Kuromi04 DualCam config", e);
+        }
     }
 
     static void switchUiProcess(Activity current, String targetMode) {

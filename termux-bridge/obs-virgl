@@ -1,0 +1,48 @@
+#!/data/data/com.termux/files/usr/bin/bash
+# obs-virgl — Lanzador de respaldo para OBS Studio 33.0.1 en Termux-X11
+# Activa aceleración GPU Mali mediante VirGL (OpenGL ES / ANGLE) en lugar de Mesa llvmpipe (CPU)
+# y usa el perfil optimizado con codificación hardware h264_mediacodec.
+
+set -euo pipefail
+
+DISPLAY_NUM="${OBS_DISPLAY:-:1}"
+VIRGL_SOCK="${TMPDIR:-/data/data/com.termux/files/usr/tmp}/.virgl_test"
+
+# 1. Verifica que Termux:X11 esté activo en el display
+if ! pgrep -f "termux-x11.*${DISPLAY_NUM}" >/dev/null 2>&1; then
+  echo "[obs-virgl] Iniciando servidor Termux-X11 en ${DISPLAY_NUM}..."
+  termux-x11 "${DISPLAY_NUM}" >/dev/null 2>&1 &
+  sleep 2
+fi
+
+am start --user 0 -n com.termux.x11/com.termux.x11.MainActivity >/dev/null 2>&1 || true
+
+# 2. Inicia el servidor GPU VirGL Android (puente OpenGL -> OpenGL ES Mali)
+if command -v virgl_test_server_android >/dev/null 2>&1; then
+  if ! pgrep -f "virgl_test_server_android" >/dev/null 2>&1; then
+    echo "[obs-virgl] Activando aceleración GPU (virgl_test_server_android sobre OpenGL ES Mali)..."
+    virgl_test_server_android --angle-gl >/dev/null 2>&1 &
+    sleep 1
+    if ! pgrep -f "virgl_test_server_android" >/dev/null 2>&1; then
+      virgl_test_server_android >/dev/null 2>&1 &
+      sleep 1
+    fi
+  fi
+  export GALLIUM_DRIVER=virpipe
+  export MESA_GL_VERSION_OVERRIDE=4.3
+  export MESA_GLES_VERSION_OVERRIDE=3.2
+  echo "[obs-virgl] Renderizador GPU activo: GALLIUM_DRIVER=virpipe"
+else
+  echo "[obs-virgl] Aviso: virgl_test_server_android no encontrado; usando fallback Mesa."
+fi
+
+export DISPLAY="${DISPLAY_NUM}"
+export PULSE_SERVER=127.0.0.1
+
+# Inicia PulseAudio si no está corriendo
+if ! pgrep -x pulseaudio >/dev/null 2>&1; then
+  pulseaudio --start --load="module-native-protocol-tcp auth-ip-acl=127.0.0.1 auth-anonymous=1" --exit-idle-time=-1 2>/dev/null || true
+fi
+
+echo "[obs-virgl] Abriendo OBS Studio (Respaldo Termux-X11 acelerado)..."
+exec obs "$@"

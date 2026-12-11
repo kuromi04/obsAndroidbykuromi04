@@ -18,7 +18,15 @@ public final class LauncherActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
-        String mode = prefs.getString(KEY_UI_MODE, "compose");
+        Intent in = getIntent();
+        String extraMode = in != null ? in.getStringExtra(KEY_UI_MODE) : null;
+        String mode;
+        if (extraMode != null && !extraMode.isEmpty()) {
+            prefs.edit().putString(KEY_UI_MODE, extraMode).apply();
+            mode = extraMode;
+        } else {
+            mode = prefs.getString(KEY_UI_MODE, "compose");
+        }
         Class<?> target;
         if ("qt".equals(mode)) target = QtObsActivity.class;
         else if ("flutter".equals(mode)) target = FlutterStudioActivity.class;

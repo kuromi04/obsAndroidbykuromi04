@@ -25,7 +25,7 @@
     <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" />
     <application
         android:name=".ObsApplication"
-        android:label="OBS Studio"
+        android:label="obsAndroidbykuromi04"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:hardwareAccelerated="true"
@@ -63,7 +63,7 @@
             android:theme="@style/Theme.ObsStudio" />
         <activity
             android:name=".QtObsActivity"
-            android:exported="false"
+            android:exported="true"
             android:launchMode="singleTask"
             android:screenOrientation="sensorLandscape"
             android:windowSoftInputMode="adjustPan|stateHidden"
@@ -74,7 +74,7 @@
         </activity>
         <activity
             android:name=".FlutterStudioActivity"
-            android:exported="false"
+            android:exported="true"
             android:launchMode="singleTask"
             android:screenOrientation="fullUser"
             android:theme="@style/Theme.ObsStudio"

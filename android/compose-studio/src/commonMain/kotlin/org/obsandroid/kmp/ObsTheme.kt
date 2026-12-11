@@ -7,23 +7,24 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 
 object ObsColors {
-    val BgCanvas = Color(0xFF0A0E17)
-    val Surface = Color(0xFF121826)
-    val SurfaceElevated = Color(0xFF1A2236)
-    val SurfaceBorder = Color(0xFF28334D)
-    val Accent = Color(0xFF38BDF8)
-    val AccentDim = Color(0xFF0EA5E9)
-    val LiveRed = Color(0xFFEF4444)
-    val RecAmber = Color(0xFFF59E0B)
-    val OkGreen = Color(0xFF22C55E)
-    val TextPrimary = Color(0xFFF8FAFC)
-    val TextSecondary = Color(0xFF94A3B8)
-    val Purple = Color(0xFFA855F7)
+    // Noir Obsidiana & Champagne Gold Palette (obsAndroidbykuromi04)
+    val BgCanvas = Color(0xFF0D0C0E)
+    val Surface = Color(0xFF161418)
+    val SurfaceElevated = Color(0xFF211E24)
+    val SurfaceBorder = Color(0xFF3A333C)
+    val Accent = Color(0xFFD4AF37)
+    val AccentDim = Color(0xFFB38F2D)
+    val LiveRed = Color(0xFFD93848)
+    val RecAmber = Color(0xFFE6A13B)
+    val OkGreen = Color(0xFFC8A96A)
+    val TextPrimary = Color(0xFFF5F0EB)
+    val TextSecondary = Color(0xFFA89F96)
+    val Purple = Color(0xFF9E3B53)
 }
 
 private val ObsDarkScheme = darkColorScheme(
     primary = ObsColors.Accent,
-    onPrimary = Color(0xFF05111F),
+    onPrimary = Color(0xFF120F08),
     secondary = ObsColors.Purple,
     onSecondary = Color.White,
     background = ObsColors.BgCanvas,
