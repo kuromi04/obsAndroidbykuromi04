@@ -156,8 +156,13 @@ final class CameraGroup {
             if (requests.length() == 0) return plan;
             CameraManager manager = context.getSystemService(CameraManager.class);
             if (manager == null) return plan;
+            // Kuromi04 MediaTek DualCam Bypass:
+            // Many MediaTek/Transsion HALs return an empty set in getConcurrentCameraIds()
+            // even when opening Camera 0 + Camera 1 at 480p/30fps works at the hardware ISP level.
+            // Try opening both concurrently first; if the HAL rejects the second camera, failed() sets forceSingle=true and gracefully falls back.
             Set<Set<String>> combinations = Build.VERSION.SDK_INT >= 30 && !forceSingle
                 ? manager.getConcurrentCameraIds() : Collections.emptySet();
+            boolean bypassEmptyConcurrentTable = !forceSingle && (combinations == null || combinations.isEmpty());
             for (int i = 0; i < requests.length(); ++i) {
                 Request request = new Request(requests.getJSONObject(i));
                 String selector = CameraController.selector(request.spec);
@@ -168,7 +173,7 @@ final class CameraGroup {
                     unavailable.add(selector); continue; // A logical session cannot select two different physical streams here.
                 }
                 if (id == null || (!plan.devices.isEmpty() && !plan.devices.containsKey(id)
-                        && !supports(combinations, plan.devices.keySet(), id))) {
+                        && !bypassEmptyConcurrentTable && !supports(combinations, plan.devices.keySet(), id))) {
                     unavailable.add(selector);
                     continue;
                 }

@@ -470,7 +470,7 @@ final class CameraController {
             if (map == null) throw new IllegalStateException("Camera output formats unavailable");
             Size[] sizes = map.getOutputSizes(ImageFormat.YUV_420_888);
             final boolean eco = ThermalController.isEcoMode();
-            final int effectiveHeight = eco || concurrent ? Math.min(requestedHeight, 720) : requestedHeight;
+            final int effectiveHeight = concurrent ? Math.min(requestedHeight, 480) : (eco ? Math.min(requestedHeight, 720) : requestedHeight);
             final int targetFps = eco || concurrent ? 30 : requestedFps;
             final int tgtH = Math.max(480, Math.min(2160, effectiveHeight));
             final int tgtW = Math.round(tgtH * 16f / 9f);
@@ -509,7 +509,7 @@ final class CameraController {
                 long usage = android.hardware.HardwareBuffer.USAGE_GPU_SAMPLED_IMAGE
                     | (cpuReadEnabled ? android.hardware.HardwareBuffer.USAGE_CPU_READ_OFTEN : 0L);
                 try {
-                    readerMaxImages = 10;
+                    readerMaxImages = concurrent ? 5 : 10;
                     reader = ImageReader.newInstance(size.getWidth(), size.getHeight(), ImageFormat.YUV_420_888, readerMaxImages, usage);
                 } catch (Exception ignored) {
                     reader = null;
