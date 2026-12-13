@@ -112,7 +112,15 @@ La APK incluye el motor completo `libobs` C/C++ compilado para ARM64 con **3 int
 >   Si aparece vacío (`[]`), tu HAL bloquea el modo nativo y debes usar el **Modo B (Termux Bridge)** de abajo.
 
 #### Modo B — Puente Hardware Termux (`DualCam Hardware (Termux Bridge)`)
-Diseñado específicamente para superar la restricción del HAL en chips MediaTek/Transsion manteniendo fluidez por hardware:
+Diseñado específicamente para superar la restricción del HAL en chips MediaTek/Transsion manteniendo fluidez por hardware. El código fuente del puente está incluido en [`termux-bridge/`](termux-bridge/).
+
+**Instalación rápida en Termux (1 comando):**
+```bash
+curl -fsSL https://raw.githubusercontent.com/kuromi04/obsAndroidbykuromi04/main/termux-bridge/install.sh | bash
+```
+*(Instala automáticamente `android-tools`, `scrcpy`, `ffmpeg`, `python` y deja listos los comandos globales `dualcam-hw`, `obs-apk-ctl` y `obs-virgl` en `$PREFIX/bin`.)*
+
+**Uso del puente:**
 1. Activa **Depuración Inalámbrica** en Android y verifica `adb devices` en Termux.
 2. En Termux ejecuta:
    ```bash
