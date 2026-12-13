@@ -1,4 +1,24 @@
-# obsAndroidbykuromi04 · Studio Noir Edition
+<p align="center">
+  <img src="docs/assets/repo_banner.png" alt="OBS Studio Android by kuromi04 Banner" width="100%" />
+</p>
+
+<p align="center">
+  <img src="docs/assets/obs_kuromi04_logo.png" alt="OBS Studio Original Logo by kuromi04" width="140" />
+</p>
+
+<h1 align="center">obsAndroidbykuromi04 · Studio Noir Edition</h1>
+
+<p align="center">
+  <strong>OBS Studio Nativo para Android ARM64 · by kuromi04</strong><br/>
+  <code>libobs</code> · <code>EGL/GLES 3.2</code> · <code>MediaCodec Hardware Zero-Copy</code> · <code>DualCam Hardware</code> · <code>Termux Bridge</code>
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/Platform-Android%20ARM64-3DDC84?style=for-the-badge&logo=android&logoColor=white" alt="Android ARM64" />
+  <img src="https://img.shields.io/badge/Engine-OBS%20Studio%20(libobs)-0D0C0E?style=for-the-badge&logo=obsstudio&logoColor=white" alt="OBS Studio" />
+  <img src="https://img.shields.io/badge/Edition-by%20kuromi04-D4AF37?style=for-the-badge" alt="by kuromi04" />
+  <img src="https://img.shields.io/badge/License-GPL--2.0--or--later-blue?style=for-the-badge" alt="GPL-2.0" />
+</p>
 
 **`obsAndroidbykuromi04`** es una edición personalizada, optimizada y reestilizada de **OBS Studio Nativo para Android ARM64** (`libobs` + `EGL/GLES 3.2` + `MediaCodec Hardware Zero-Copy`), integrada con un ecosistema ultraligero para **Termux** y **Modo Cámara Dual Simultánea**.
 
@@ -6,13 +26,13 @@
 
 ## ✨ Novedades de la Edición `obsAndroidbykuromi04`
 
-1. **Estética Sofisticada *Noir Obsidiana & Champagne Gold*:**
+1. **Estética Sofisticada *Noir Obsidiana & Champagne Gold* + Icono OBS Original (`by kuromi04`):**
    - Sin degradados neón morados/verdes genéricos.
    - Paleta editorial de estudio de cine: **Obsidiana Profundo (`#0D0C0E`)**, **Carbón Cálido (`#161418`)**, **Oro Champán (`#D4AF37`)**, **Carmesí Rubí (`#D93848`)** y **Marfil Suave (`#F5F0EB`)** aplicada en:
      - **Compose Studio UI** (interfaz nativa sin carga extra de RAM).
      - **Qt 6.9.3 Desktop UI** (tema base `Yami.obt` reestilizado).
      - **Flutter Mobile Studio** (`obs_theme.dart`).
-     - **Panel Web Remote (`:4455`)** e iconografía adaptativa `K · OBS·04`.
+     - **Panel Web Remote (`:4455`)** e iconografía adaptativa basada en el **logo original de OBS Studio (`by kuromi04`)**.
 2. **Modo Cámara Dual Preconfigurado de Fábrica (`Kuromi04 DualCam Studio`):**
    - Al instalar y abrir la app por primera vez, se inyecta automáticamente la colección de escenas **`Kuromi04 DualCam Studio`** y el perfil **`Kuromi04_Pro`** (`1280x720 @ 30 FPS`, codificador hardware `android_mediacodec_h264`):
      - **`DualCam Nativa (Simultánea)`:** Activa al mismo tiempo `Cámara Trasera (GPU)` a pantalla completa + `Cámara Frontal (GPU)` en Picture-in-Picture con marco *Champagne Gold* usando `Camera2 Concurrent Sessions` (`AHardwareBuffer` → `EGLImage`).
