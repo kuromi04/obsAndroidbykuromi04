@@ -358,7 +358,7 @@ public final class CaptureService extends Service {
                 }
             }
         }
-        if (wakeLock != null && (cameraActive || microphoneActive || screenActive || uvcActive || qtBroadcastActive)) {
+        if (wakeLock != null && (cameraActive || microphoneActive || screenActive || uvcActive || qtBroadcastActive || sessionBgActive)) {
             try { if (!wakeLock.isHeld()) wakeLock.acquire(); } catch (Throwable ignored) {}
         } else if (wakeLock != null && wakeLock.isHeld()) {
             try { wakeLock.release(); } catch (Throwable ignored) {}

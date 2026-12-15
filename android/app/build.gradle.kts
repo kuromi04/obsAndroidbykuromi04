@@ -36,8 +36,8 @@ android {
         resValue("bool", "obs_regression_probes", if (providers.gradleProperty("egmRegressionApp").orNull == "true") "true" else "false")
         minSdk = 29
         targetSdk = 36
-        versionCode = 2026121504
-        versionName = "1.0.3+" + providers.gradleProperty("obsBuildRevision").orElse("local").get().also {
+        versionCode = 2026121505
+        versionName = "1.0.4+" + providers.gradleProperty("obsBuildRevision").orElse("local").get().also {
             require(it.matches(Regex("[a-zA-Z0-9.-]{1,48}"))) { "Invalid build revision" }
         }
         buildConfigField("String", "OBS_PGO_MODE", "\"$obsPgoMode\"")

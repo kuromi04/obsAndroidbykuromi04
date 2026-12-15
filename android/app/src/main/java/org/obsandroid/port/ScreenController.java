@@ -170,8 +170,8 @@ final class ScreenController {
                 }
                 return;
             }
-            // Hold last captured app frame while OBS UI is visible in single-app mode (zero GPU work + privacy shield).
-            if (ScreenCaptureController.shouldHoldFrameWhileObsVisible()) return;
+            // Hold last captured app frame whenever user leaves the chosen app (zero GPU work + exclusive app lock).
+            if (ScreenCaptureController.shouldHoldFrame(context)) return;
             // Enforce target OBS FPS cap BEFORE GPU blit so 90/120Hz displays never blit excess frames
             // into a 30/60fps OBS canvas (closes image immediately via try-with-resources with zero GPU work).
             if (now - lastFrame < minFrameIntervalNs) return;

@@ -2,6 +2,7 @@
 package org.obsandroid.port;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
@@ -10,7 +11,9 @@ import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.media.projection.MediaProjectionManager;
+import android.net.Uri;
 import android.os.Bundle;
+import android.provider.Settings;
 import android.util.Log;
 import android.util.TypedValue;
 import android.view.Gravity;
@@ -19,6 +22,7 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -27,14 +31,16 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Built-in App / Screen chooser before MediaProjection consent so OEM ROMs (such as TECNO HiOS)
- * that strip Android 14's system single-app selector still let the user pick any installed app,
- * launch it automatically, and freeze OBS frames whenever returning to OBS controls.
+ * Built-in App / Screen chooser with exclusive foreground-app lock (via UsageStatsManager)
+ * and one-tap Floating Recording/Scenes pill activation so OEM ROMs (like TECNO HiOS)
+ * can broadcast a single app without leaking other apps and control recording seamlessly.
  */
 public final class ScreenCapturePermissionActivity extends Activity {
     private static final int SCREEN_PERMISSION = 1;
     private boolean finishedConsent;
     private boolean launchedSystemDialog;
+    private String pendingUsageTargetPkg;
+    private TextView floatingStatusSub;
 
     private static final class AppEntry {
         final String label;
@@ -53,14 +59,38 @@ public final class ScreenCapturePermissionActivity extends Activity {
         super.onCreate(savedState);
         if (savedState != null) {
             launchedSystemDialog = savedState.getBoolean("launchedSystemDialog", false);
+            pendingUsageTargetPkg = savedState.getString("pendingUsageTargetPkg", null);
         }
         setContentView(buildPickerUi());
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        updateFloatingRowSubtitle();
+        if (pendingUsageTargetPkg != null && ScreenCaptureController.hasUsageStatsPermission(this)) {
+            String pkg = pendingUsageTargetPkg;
+            pendingUsageTargetPkg = null;
+            startProjectionForTarget(pkg);
+        }
     }
 
     @Override
     protected void onSaveInstanceState(Bundle outState) {
         super.onSaveInstanceState(outState);
         outState.putBoolean("launchedSystemDialog", launchedSystemDialog);
+        if (pendingUsageTargetPkg != null) {
+            outState.putString("pendingUsageTargetPkg", pendingUsageTargetPkg);
+        }
+    }
+
+    private void updateFloatingRowSubtitle() {
+        if (floatingStatusSub == null) return;
+        boolean active = Settings.canDrawOverlays(this) && FloatingSceneOverlay.isEnabled(this);
+        floatingStatusSub.setText(active
+            ? "✓ Activo: podrás Iniciar / Detener grabación y cambiar escenas sin salir de la app"
+            : "Toca aquí para activar los controles flotantes de Grabación y Escenas sobre la app");
+        floatingStatusSub.setTextColor(Color.parseColor(active ? "#4ADE80" : "#D4AF37"));
     }
 
     private View buildPickerUi() {
@@ -68,7 +98,7 @@ public final class ScreenCapturePermissionActivity extends Activity {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(Color.parseColor("#0B0F17"));
-        root.setPadding(pad, dp(36), pad, pad);
+        root.setPadding(pad, dp(32), pad, pad);
 
         TextView title = new TextView(this);
         title.setText("¿Qué quieres mostrar en directo?");
@@ -78,27 +108,41 @@ public final class ScreenCapturePermissionActivity extends Activity {
         root.addView(title);
 
         TextView subtitle = new TextView(this);
-        subtitle.setText("Elige una aplicación para abrirla automáticamente con tu cámara frontal activa (al volver a OBS la captura se congela para no mostrar tus controles), o comparte toda la pantalla.");
+        subtitle.setText("Elige una aplicación específica para fijarla (si cambias a otra pestaña o app, OBS congela la imagen para no mostrar nada más) o comparte toda la pantalla.");
         subtitle.setTextColor(Color.parseColor("#9BA4B5"));
-        subtitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
-        subtitle.setPadding(0, dp(6), 0, dp(14));
+        subtitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        subtitle.setPadding(0, dp(6), 0, dp(12));
         root.addView(subtitle);
+
+        // One-tap Floating Control Pill toggle
+        TextView[] subHolder = new TextView[1];
+        root.addView(buildOptionRow(
+            null,
+            "🫧  Controles flotantes (Grabar / Parar / Escenas)",
+            "",
+            "#162231",
+            subHolder,
+            this::enableFloatingControls
+        ));
+        floatingStatusSub = subHolder[0];
+        updateFloatingRowSubtitle();
 
         // Full screen option button
         root.addView(buildOptionRow(
             null,
             "📱  Toda la pantalla del dispositivo",
-            "Muestra cualquier pantalla o pestaña por la que navegues",
+            "Muestra libremente cualquier pantalla o pestaña por la que navegues",
             "#1A2639",
+            null,
             () -> startProjectionForTarget(null)
         ));
 
         TextView section = new TextView(this);
-        section.setText("O ELIGE UNA APLICACIÓN ESPECÍFICA:");
+        section.setText("FIJAR EN UNA SOLA APLICACIÓN:");
         section.setTextColor(Color.parseColor("#D4AF37"));
         section.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
         section.setTypeface(Typeface.DEFAULT_BOLD);
-        section.setPadding(0, dp(14), 0, dp(8));
+        section.setPadding(0, dp(10), 0, dp(8));
         root.addView(section);
 
         ScrollView scroll = new ScrollView(this);
@@ -114,7 +158,8 @@ public final class ScreenCapturePermissionActivity extends Activity {
                 app.label,
                 app.packageName,
                 "#141A26",
-                () -> startProjectionForTarget(app.packageName)
+                null,
+                () -> onSingleAppChosen(app)
             ));
         }
         scroll.addView(list);
@@ -125,14 +170,60 @@ public final class ScreenCapturePermissionActivity extends Activity {
         cancelBtn.setTextColor(Color.parseColor("#9BA4B5"));
         cancelBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
         cancelBtn.setGravity(Gravity.CENTER);
-        cancelBtn.setPadding(0, dp(14), 0, dp(8));
+        cancelBtn.setPadding(0, dp(12), 0, dp(6));
         cancelBtn.setOnClickListener(v -> finishConsent(RESULT_CANCELED, null));
         root.addView(cancelBtn);
 
         return root;
     }
 
-    private View buildOptionRow(Drawable icon, String titleText, String subText, String bgHex, Runnable onClick) {
+    private void enableFloatingControls() {
+        if (!Settings.canDrawOverlays(this)) {
+            FloatingSceneOverlay.setEnabled(this, true);
+            try {
+                Intent i = new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                    Uri.parse("package:" + getPackageName()));
+                startActivity(i);
+            } catch (Exception e) {
+                Toast.makeText(this, "No se pudo abrir el permiso de superposición", Toast.LENGTH_SHORT).show();
+            }
+            return;
+        }
+        boolean next = !FloatingSceneOverlay.isEnabled(this);
+        FloatingSceneOverlay.setEnabled(this, next);
+        updateFloatingRowSubtitle();
+    }
+
+    private void onSingleAppChosen(AppEntry app) {
+        if (ScreenCaptureController.hasUsageStatsPermission(this)) {
+            startProjectionForTarget(app.packageName);
+            return;
+        }
+        new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+            .setTitle("Fijar captura solo en " + app.label)
+            .setMessage("Para que OBS congele la imagen automáticamente si cambias a otra aplicación, WhatsApp o pantalla de inicio (mostrando únicamente " + app.label + "), activa 'Acceso de uso' para OBS Studio una sola vez.")
+            .setPositiveButton("Activar bloqueo", (d, w) -> {
+                pendingUsageTargetPkg = app.packageName;
+                try {
+                    Intent intent = new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS,
+                        Uri.parse("package:" + getPackageName()));
+                    startActivity(intent);
+                } catch (Throwable t) {
+                    try {
+                        startActivity(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS));
+                    } catch (Throwable t2) {
+                        pendingUsageTargetPkg = null;
+                        startProjectionForTarget(app.packageName);
+                    }
+                }
+            })
+            .setNegativeButton("Continuar sin fijar", (d, w) -> startProjectionForTarget(app.packageName))
+            .show();
+    }
+
+    private View buildOptionRow(
+            Drawable icon, String titleText, String subText,
+            String bgHex, TextView[] subOut, Runnable onClick) {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
@@ -171,12 +262,13 @@ public final class ScreenCapturePermissionActivity extends Activity {
         t1.setTypeface(Typeface.DEFAULT_BOLD);
         texts.addView(t1);
 
-        if (subText != null && !subText.isEmpty()) {
+        if (subText != null) {
             TextView t2 = new TextView(this);
             t2.setText(subText);
             t2.setTextColor(Color.parseColor("#8A94A6"));
             t2.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
             texts.addView(t2);
+            if (subOut != null && subOut.length > 0) subOut[0] = t2;
         }
 
         row.addView(texts);

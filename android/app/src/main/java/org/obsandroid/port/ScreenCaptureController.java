@@ -23,19 +23,89 @@ public final class ScreenCaptureController {
     private static volatile int maxDimension = 1280;
     private static volatile String lastState = "stopped";
     private static volatile String targetPackage;
+    private static volatile String lastDetectedFgPkg;
+    private static volatile long lastFgPollUptimeMs;
+    private static volatile long targetLaunchGraceUntilMs;
 
     static void setTargetPackage(String pkg) {
-        targetPackage = (pkg == null || pkg.isEmpty()) ? null : pkg;
+        String clean = (pkg == null || pkg.isEmpty()) ? null : pkg;
+        targetPackage = clean;
+        lastDetectedFgPkg = clean;
+        lastFgPollUptimeMs = 0L;
+        targetLaunchGraceUntilMs = clean != null ? (android.os.SystemClock.uptimeMillis() + 4500L) : 0L;
     }
 
     static String getTargetPackage() {
         return targetPackage;
     }
 
-    static boolean shouldHoldFrameWhileObsVisible() {
-        return targetPackage != null && (ComposeStudioActivity.isForeground()
-            || FlutterStudioActivity.isForeground()
-            || QtObsActivity.isForeground());
+    static boolean hasUsageStatsPermission(Context ctx) {
+        if (ctx == null) return false;
+        try {
+            android.app.AppOpsManager appOps = ctx.getSystemService(android.app.AppOpsManager.class);
+            if (appOps == null) return false;
+            int mode = (android.os.Build.VERSION.SDK_INT >= 29)
+                ? appOps.unsafeCheckOpNoThrow(android.app.AppOpsManager.OPSTR_GET_USAGE_STATS,
+                    android.os.Process.myUid(), ctx.getPackageName())
+                : appOps.checkOpNoThrow(android.app.AppOpsManager.OPSTR_GET_USAGE_STATS,
+                    android.os.Process.myUid(), ctx.getPackageName());
+            return mode == android.app.AppOpsManager.MODE_ALLOWED;
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    static boolean shouldHoldFrame(Context ctx) {
+        final String target = targetPackage;
+        if (target == null) return false;
+        // Always hold frame whenever any OBS UI activity is visible on screen
+        if (ComposeStudioActivity.isForeground()
+                || FlutterStudioActivity.isForeground()
+                || QtObsActivity.isForeground()) {
+            return true;
+        }
+        if (ctx == null || !hasUsageStatsPermission(ctx)) {
+            return false;
+        }
+        long nowUp = android.os.SystemClock.uptimeMillis();
+        if (nowUp - lastFgPollUptimeMs >= 250L) {
+            lastFgPollUptimeMs = nowUp;
+            try {
+                android.app.usage.UsageStatsManager usm =
+                    ctx.getSystemService(android.app.usage.UsageStatsManager.class);
+                if (usm != null) {
+                    long nowWall = System.currentTimeMillis();
+                    android.app.usage.UsageEvents events = usm.queryEvents(nowWall - 5000L, nowWall);
+                    if (events != null) {
+                        android.app.usage.UsageEvents.Event ev = new android.app.usage.UsageEvents.Event();
+                        String latestResumed = null;
+                        while (events.hasNextEvent()) {
+                            events.getNextEvent(ev);
+                            if (ev.getEventType() == android.app.usage.UsageEvents.Event.ACTIVITY_RESUMED) {
+                                String pkg = ev.getPackageName();
+                                if (pkg != null && !pkg.isEmpty()
+                                        && !"com.android.systemui".equals(pkg)
+                                        && !"com.google.android.permissioncontroller".equals(pkg)
+                                        && !"com.android.permissioncontroller".equals(pkg)) {
+                                    latestResumed = pkg;
+                                }
+                            }
+                        }
+                        if (latestResumed != null) {
+                            lastDetectedFgPkg = latestResumed;
+                        }
+                    }
+                }
+            } catch (Throwable ignored) {}
+        }
+        String fg = lastDetectedFgPkg;
+        if (fg == null) return false;
+        if (target.equals(fg)) return false;
+        // During initial 4.5s launch grace window before target app finishes opening, only block OBS itself
+        if (nowUp < targetLaunchGraceUntilMs && ctx.getPackageName().equals(fg)) {
+            return true;
+        }
+        return !target.equals(fg);
     }
 
     private ScreenCaptureController() {}
@@ -132,13 +202,16 @@ public final class ScreenCaptureController {
                 .putExtra("maxDim", captureMaxDimension));
             final String launchPkg = targetPackage;
             if (launchPkg != null) {
+                targetLaunchGraceUntilMs = android.os.SystemClock.uptimeMillis() + 4500L;
+                lastDetectedFgPkg = launchPkg;
                 new Handler(Looper.getMainLooper()).postDelayed(() -> {
                     try {
                         Intent launch = appCtx.getPackageManager().getLaunchIntentForPackage(launchPkg);
                         if (launch != null) {
                             launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                             appCtx.startActivity(launch);
-                            Toast.makeText(appCtx, "Transmitiendo app seleccionada · Al volver a OBS la imagen queda protegida",
+                            FloatingSceneOverlay.onAppBackgrounded(appCtx);
+                            Toast.makeText(appCtx, "Mostrando solo la app elegida · Si cambias de app la imagen se congela",
                                 Toast.LENGTH_LONG).show();
                         }
                     } catch (Throwable t) {

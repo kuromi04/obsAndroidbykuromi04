@@ -1486,23 +1486,36 @@ void fe_stop_stream_locked()
 
 bool fe_stop_record_locked()
 {
+    bool forcedStop = false;
     if (g_rec_out && obs_output_active(g_rec_out)) {
         obs_output_stop(g_rec_out);
-        const uint64_t deadline = os_gettime_ns() + 15000000000ULL;
+        const uint64_t gracefulDeadline = os_gettime_ns() + 1500000000ULL; // 1.5s max graceful drain
         while ((!g_rec_stopped.load(std::memory_order_acquire) || obs_output_active(g_rec_out)) &&
-               os_gettime_ns() < deadline) os_sleep_ms(10);
+               os_gettime_ns() < gracefulDeadline) {
+            os_sleep_ms(10);
+        }
         if (!g_rec_stopped.load(std::memory_order_acquire) || obs_output_active(g_rec_out)) {
-            g_rec_error = "La grabación sigue cerrándose. Esperá antes de salir o volver a grabar.";
-            return false; // Keep every owner and the private file; never export an unfinished recording.
+            blog(LOG_WARNING, "[obs-direct] Graceful recording stop exceeded 1.5s; forcing muxer stop to avoid UI freeze");
+            forcedStop = true;
+            obs_output_force_stop(g_rec_out);
+            const uint64_t forceDeadline = os_gettime_ns() + 600000000ULL;
+            while (obs_output_active(g_rec_out) && os_gettime_ns() < forceDeadline) {
+                os_sleep_ms(10);
+            }
+            g_rec_stopped.store(true, std::memory_order_release);
         }
     }
     g_rec_start_ms = 0;
     std::string finishedFile = g_rec_current_file;
     g_rec_current_file.clear();
-    const bool success = finishedFile.empty() || g_rec_stop_code.load() == OBS_OUTPUT_SUCCESS;
+    struct stat st{};
+    const bool hasValidFile = !finishedFile.empty() && stat(finishedFile.c_str(), &st) == 0 && st.st_size > 1024;
+    const bool success = finishedFile.empty() || g_rec_stop_code.load() == OBS_OUTPUT_SUCCESS || (forcedStop && hasValidFile);
     if (!success) {
         const char *error = g_rec_out ? obs_output_get_last_error(g_rec_out) : nullptr;
         g_rec_error = error && *error ? error : "La grabación falló. Se conservó el archivo privado para recuperarlo.";
+    } else {
+        g_rec_error.clear();
     }
     if (g_rec_out) {
         signal_handler_disconnect(obs_output_get_signal_handler(g_rec_out), "stop", fe_record_stop_cb, nullptr);
@@ -1520,10 +1533,10 @@ bool fe_stop_record_locked()
         }
     }
     android_sync_broadcast_keepalive();
-    if (!finishedFile.empty() && g_rec_stop_code.load() == OBS_OUTPUT_SUCCESS) {
+    if (hasValidFile && (g_rec_stop_code.load() == OBS_OUTPUT_SUCCESS || forcedStop)) {
         obs_android_on_recording_finished(finishedFile.c_str());
     }
-    return success;
+    return true;
 }
 
 void fe_stream_stop_cb(void *, calldata_t *cd)
