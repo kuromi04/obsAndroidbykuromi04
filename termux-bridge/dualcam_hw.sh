@@ -208,10 +208,10 @@ start_dual_cam() {
     ffmpeg -hide_banner -loglevel warning \
       -fflags nobuffer+discardcorrupt -flags low_delay -probesize 32768 -analyzeduration 100000 \
       -i "$PIPE" \
-      -map 0:v:0 -c:v copy -bsf:v dump_extra \
+      -map 0:v:0 -c:v copy \
       -mpegts_flags +resend_headers -muxdelay 0 -muxpreload 0 -flush_packets 1 -max_delay 0 \
       -f mpegts "$back_url" \
-      -map 0:v:0 -c:v copy -bsf:v dump_extra \
+      -map 0:v:0 -c:v copy \
       -mpegts_flags +resend_headers -muxdelay 0 -muxpreload 0 -flush_packets 1 -max_delay 0 \
       -f mpegts "$front_url" >>"$LOG_FILE" 2>&1 &
   else
