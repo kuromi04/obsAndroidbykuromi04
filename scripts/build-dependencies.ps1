@@ -7,7 +7,13 @@ $lock = Get-Content (Join-Path $ProjectRoot 'dependencies-lock.json') -Raw | Con
 foreach ($dependency in $lock.sources) {
     $source = Join-Path $ProjectRoot "upstream/deps/$($dependency.name)"
     if (-not (Test-Path -LiteralPath $source)) {
-        Invoke-GitChecked @('clone', '--depth', '1', '--branch', $dependency.tag, $dependency.url, $source) | Out-Host
+        $depTag = if ($dependency.PSObject.Properties['tag']) { $dependency.tag } else { $null }
+        if ($depTag) {
+            Invoke-GitChecked @('clone', '--depth', '1', '--branch', $depTag, $dependency.url, $source) | Out-Host
+        } else {
+            Invoke-GitChecked @('clone', '--no-checkout', $dependency.url, $source) | Out-Host
+            Invoke-GitChecked @('-C', $source, 'checkout', '--detach', $dependency.commit) | Out-Host
+        }
     }
     $head = Invoke-GitChecked @('-C', $source, 'rev-parse', 'HEAD')
     if ($head -ne $dependency.commit) { throw "Dependency commit mismatch: $($dependency.name)" }
