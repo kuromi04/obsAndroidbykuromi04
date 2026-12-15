@@ -27,9 +27,10 @@ LOG_FILE="$RUN_DIR/dualcam.log"
 
 BACK_PORT="${DUALCAM_BACK_PORT:-5000}"
 FRONT_PORT="${DUALCAM_FRONT_PORT:-5001}"
-FPS="${DUALCAM_FPS:-24}"
-BACK_BITRATE="${DUALCAM_BACK_BITRATE:-1800k}"
-FRONT_BITRATE="${DUALCAM_FRONT_BITRATE:-1400k}"
+FPS="${DUALCAM_FPS:-30}"
+MAX_SIZE="${DUALCAM_MAX_SIZE:-960}"
+BACK_BITRATE="${DUALCAM_BACK_BITRATE:-1400k}"
+FRONT_BITRATE="${DUALCAM_FRONT_BITRATE:-1100k}"
 
 detect_adb() {
   local explicit="${1:-}"
@@ -76,9 +77,9 @@ show_status() {
 build_out_url() {
   local port="$1"
   if [[ "$PROTO" == "srt" ]]; then
-    printf 'srt://127.0.0.1:%s?mode=listener&latency=40000&pkt_size=1316' "$port"
+    printf 'srt://127.0.0.1:%s?mode=listener&latency=20000&pkt_size=1316' "$port"
   else
-    printf 'udp://127.0.0.1:%s?pkt_size=1316' "$port"
+    printf 'udp://127.0.0.1:%s?pkt_size=1316&buffer_size=65536' "$port"
   fi
 }
 
@@ -168,9 +169,9 @@ start_dual_cam() {
     --no-audio \
     --new-display=1080x2460/480 \
     --start-app=com.transsion.camera \
-    --max-size=1280 \
+    --max-size="$MAX_SIZE" \
     --max-fps="$FPS" \
-    --video-bit-rate=3M \
+    --video-bit-rate=2M \
     --record="$PIPE" \
     --record-format=mkv >>"$LOG_FILE" 2>&1 &
   local sc_pid=$!
@@ -197,7 +198,8 @@ start_dual_cam() {
   ) >>"$LOG_FILE" 2>&1 &
   local ka_pid=$!
 
-  # Codificación estable en Termux: libx264 ultrafast/zerolatency por defecto
+  # Codificación de ultra-baja latencia en Termux: libx264 ultrafast/zerolatency
+  # sin lookahead, sin B-frames, VBV pequeño y muxdelay=0 para eliminar el lag.
   # (h264_mediacodec crashea nativamente en Termux cuando falta gralloc-mapper).
   # Usa DUALCAM_ENCODER=mediacodec para forzar MediaCodec NDK en SoCs compatibles.
   local enc_mode="${DUALCAM_ENCODER:-x264}"
@@ -207,20 +209,21 @@ start_dual_cam() {
     enc_back=(-c:v h264_mediacodec -ndk_codec 1 -g "$FPS" -b:v "$BACK_BITRATE")
     enc_front=(-c:v h264_mediacodec -ndk_codec 1 -g "$FPS" -b:v "$FRONT_BITRATE")
   else
-    enc_back=(-c:v libx264 -preset ultrafast -tune zerolatency -threads 2 -g "$FPS" -keyint_min "$FPS" -sc_threshold 0 -b:v "$BACK_BITRATE" -maxrate "$BACK_BITRATE" -bufsize "$BACK_BITRATE")
-    enc_front=(-c:v libx264 -preset ultrafast -tune zerolatency -threads 2 -g "$FPS" -keyint_min "$FPS" -sc_threshold 0 -b:v "$FRONT_BITRATE" -maxrate "$FRONT_BITRATE" -bufsize "$FRONT_BITRATE")
+    local x264_ll="rc-lookahead=0:sync-lookahead=0:bframes=0:sliced-threads=1:ref=1:scenecut=0"
+    enc_back=(-c:v libx264 -preset ultrafast -tune zerolatency -profile:v baseline -threads 2 -x264-params "$x264_ll" -g "$FPS" -keyint_min "$FPS" -b:v "$BACK_BITRATE" -maxrate "$BACK_BITRATE" -bufsize 300k)
+    enc_front=(-c:v libx264 -preset ultrafast -tune zerolatency -profile:v baseline -threads 2 -x264-params "$x264_ll" -g "$FPS" -keyint_min "$FPS" -b:v "$FRONT_BITRATE" -maxrate "$FRONT_BITRATE" -bufsize 250k)
   fi
 
   ffmpeg -hide_banner -loglevel warning \
-    -fflags nobuffer -flags low_delay -probesize 65536 -analyzeduration 200000 \
-    -i "$PIPE" \
+    -fflags nobuffer+discardcorrupt -flags low_delay -probesize 32768 -analyzeduration 100000 \
+    -thread_queue_size 4 -i "$PIPE" \
     -filter_complex "[0:v]split=2[top][bot]; \
       [top]crop=iw:trunc(ih*0.384/2)*2:0:trunc(ih*0.118/2)*2,format=${pix_fmt}[front]; \
       [bot]crop=iw:trunc(ih*0.208/2)*2:0:trunc(ih*0.514/2)*2,format=${pix_fmt}[back]" \
-    -map "[back]" "${enc_back[@]}" \
-      -bsf:v dump_extra -mpegts_flags +resend_headers -f mpegts "$back_url" \
-    -map "[front]" "${enc_front[@]}" \
-      -bsf:v dump_extra -mpegts_flags +resend_headers -f mpegts "$front_url" >>"$LOG_FILE" 2>&1 &
+    -map "[back]" -fps_mode passthrough "${enc_back[@]}" \
+      -bsf:v dump_extra -mpegts_flags +resend_headers -muxdelay 0 -muxpreload 0 -flush_packets 1 -max_delay 0 -f mpegts "$back_url" \
+    -map "[front]" -fps_mode passthrough "${enc_front[@]}" \
+      -bsf:v dump_extra -mpegts_flags +resend_headers -muxdelay 0 -muxpreload 0 -flush_packets 1 -max_delay 0 -f mpegts "$front_url" >>"$LOG_FILE" 2>&1 &
   local ff_pid=$!
 
   printf '%s\n%s\n%s\n' "$sc_pid" "$ka_pid" "$ff_pid" >"$PID_FILE"
