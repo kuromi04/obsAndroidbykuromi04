@@ -30,9 +30,10 @@ final class UpdateChecker {
     private static final String LATEST_RELEASE_API =
         "https://api.github.com/repos/kuromi04/obsAndroidbykuromi04/releases/latest";
     private static final String PREFS_NAME = "obs_update_checker";
-    private static final String KEY_LAST_CHECK_MS = "last_check_ms";
+    private static final String KEY_SNOOZE_UNTIL_MS = "snooze_until_ms";
+    private static final String KEY_ETAG = "latest_etag";
     private static final String KEY_SKIPPED_TAG = "skipped_tag";
-    private static final long CHECK_INTERVAL_MS = 6L * 60L * 60L * 1000L; // 6 horas
+    private static final long SNOOZE_INTERVAL_MS = 6L * 60L * 60L * 1000L; // 6 horas solo al pulsar "Más tarde"
 
     private static final AtomicBoolean sCheckedThisProcess = new AtomicBoolean(false);
 
@@ -45,12 +46,13 @@ final class UpdateChecker {
         Context appCtx = activity.getApplicationContext();
         SharedPreferences prefs = appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
         long now = System.currentTimeMillis();
-        long lastCheck = prefs.getLong(KEY_LAST_CHECK_MS, 0L);
-        if (now - lastCheck < CHECK_INTERVAL_MS) {
+        long snoozeUntil = prefs.getLong(KEY_SNOOZE_UNTIL_MS, 0L);
+        if (now < snoozeUntil) {
             return;
         }
 
         String currentVersion = getInstalledVersionName(appCtx);
+        String cachedEtag = prefs.getString(KEY_ETAG, "");
         WeakReference<Activity> actRef = new WeakReference<>(activity);
 
         Thread worker = new Thread(() -> {
@@ -61,12 +63,21 @@ final class UpdateChecker {
                 conn.setReadTimeout(5000);
                 conn.setRequestProperty("Accept", "application/vnd.github+json");
                 conn.setRequestProperty("User-Agent", "obsAndroidbykuromi04/" + currentVersion);
+                if (!cachedEtag.isEmpty()) {
+                    conn.setRequestProperty("If-None-Match", cachedEtag);
+                }
 
                 int code = conn.getResponseCode();
+                if (code == HttpURLConnection.HTTP_NOT_MODIFIED) {
+                    conn.disconnect();
+                    return;
+                }
                 if (code != HttpURLConnection.HTTP_OK) {
                     conn.disconnect();
                     return;
                 }
+
+                String newEtag = conn.getHeaderField("ETag");
 
                 StringBuilder sb = new StringBuilder();
                 try (BufferedReader br = new BufferedReader(
@@ -79,8 +90,6 @@ final class UpdateChecker {
                     conn.disconnect();
                 }
 
-                prefs.edit().putLong(KEY_LAST_CHECK_MS, System.currentTimeMillis()).apply();
-
                 JSONObject json = new JSONObject(sb.toString());
                 if (json.optBoolean("draft", false) || json.optBoolean("prerelease", false)) {
                     return;
@@ -92,7 +101,12 @@ final class UpdateChecker {
                 String skippedTag = prefs.getString(KEY_SKIPPED_TAG, "");
                 if (tagName.equals(skippedTag)) return;
 
-                if (!isNewerVersion(tagName, currentVersion)) return;
+                if (!isNewerVersion(tagName, currentVersion)) {
+                    if (newEtag != null && !newEtag.isEmpty()) {
+                        prefs.edit().putString(KEY_ETAG, newEtag).apply();
+                    }
+                    return;
+                }
 
                 String releaseUrl = json.optString("html_url",
                     "https://github.com/kuromi04/obsAndroidbykuromi04/releases/latest");
@@ -146,7 +160,8 @@ final class UpdateChecker {
             })
             .setNeutralButton("Omitir versión", (dialog, which) ->
                 prefs.edit().putString(KEY_SKIPPED_TAG, latestTag).apply())
-            .setNegativeButton("Más tarde", null)
+            .setNegativeButton("Más tarde", (dialog, which) ->
+                prefs.edit().putLong(KEY_SNOOZE_UNTIL_MS, System.currentTimeMillis() + SNOOZE_INTERVAL_MS).apply())
             .show();
     }
 
