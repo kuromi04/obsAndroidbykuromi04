@@ -216,7 +216,7 @@ start_dual_cam() {
 
   ffmpeg -hide_banner -loglevel warning \
     -fflags nobuffer+discardcorrupt -flags low_delay -probesize 32768 -analyzeduration 100000 \
-    -thread_queue_size 4 -i "$PIPE" \
+    -i "$PIPE" \
     -filter_complex "[0:v]split=2[top][bot]; \
       [top]crop=iw:trunc(ih*0.384/2)*2:0:trunc(ih*0.118/2)*2,format=${pix_fmt}[front]; \
       [bot]crop=iw:trunc(ih*0.208/2)*2:0:trunc(ih*0.514/2)*2,format=${pix_fmt}[back]" \
