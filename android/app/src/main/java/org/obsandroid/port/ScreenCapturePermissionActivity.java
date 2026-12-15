@@ -16,14 +16,17 @@ public final class ScreenCapturePermissionActivity extends Activity {
     @Override public void onCreate(Bundle savedState) {
         super.onCreate(savedState);
         TextView explanation = new TextView(this);
-        explanation.setText("Autoriza la captura de pantalla para usarla como fuente en OBS.");
+        explanation.setText("Elige 'Una sola app' para fijar una aplicación o pestaña aunque cambies de pantalla, o 'Toda la pantalla'.");
         explanation.setPadding(24, 48, 24, 24);
         setContentView(explanation);
         if (savedState != null) return;
         try {
             MediaProjectionManager manager = getSystemService(MediaProjectionManager.class);
             if (manager == null) throw new IllegalStateException("MediaProjection unavailable");
-            startActivityForResult(manager.createScreenCaptureIntent(), SCREEN_PERMISSION);
+            Intent captureIntent = (android.os.Build.VERSION.SDK_INT >= 34)
+                ? manager.createScreenCaptureIntent(android.media.projection.MediaProjectionConfig.createConfigForUserChoice())
+                : manager.createScreenCaptureIntent();
+            startActivityForResult(captureIntent, SCREEN_PERMISSION);
         } catch (Exception error) {
             Log.e("ObsScreenConsent", "Android could not show the consent dialog", error);
             finishConsent(RESULT_CANCELED, null);

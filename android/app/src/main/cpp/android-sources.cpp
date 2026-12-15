@@ -419,32 +419,34 @@ obs_properties_t *source_properties2(void *data, void *type_data)
     int kind = data ? static_cast<SourceInstance *>(data)->kind
                     : static_cast<int>(reinterpret_cast<uintptr_t>(type_data));
     if (kind == 2) {
-        obs_properties_add_button(props, "request_screen_permission", "Autorizar captura de pantalla",
+        obs_properties_add_button(props, "request_screen_permission",
+                                  "Elegir aplicación o pantalla a capturar",
                                   request_screen_permission);
-    }
-    obs_property_t *dev = obs_properties_add_list(props, "device_id", "Dispositivo", OBS_COMBO_TYPE_LIST, OBS_COMBO_FORMAT_STRING);
-    if (kind == 1) {
-        obs_property_list_add_string(dev, "Predeterminado (Interfaz USB o Micrófono del celular)", "default");
-        obs_property_list_add_string(dev, "Micrófono del celular (integrado)", "builtin");
-    } else {
-        obs_property_list_add_string(dev, "Predeterminado (automático)", "default");
-    }
-    if (kind == 0) {
-        obs_property_list_add_string(dev, "Cámara frontal", "front");
-        obs_property_list_add_string(dev, "Cámara trasera", "back");
-    }
-    if (kind == 0 || kind == 1 || kind == 4) {
-        std::string listed = query_java_devices(kind);
-        std::istringstream ss(listed);
-        std::string line;
-        while (std::getline(ss, line)) {
-            if (line.empty()) continue;
-            auto tab = line.find('\t');
-            if (tab == std::string::npos) continue;
-            std::string id = line.substr(0, tab);
-            std::string label = line.substr(tab + 1);
-            if (!id.empty() && !label.empty()) {
-                obs_property_list_add_string(dev, label.c_str(), id.c_str());
+    } else if (kind != 3) {
+        obs_property_t *dev = obs_properties_add_list(props, "device_id", "Dispositivo", OBS_COMBO_TYPE_LIST, OBS_COMBO_FORMAT_STRING);
+        if (kind == 1) {
+            obs_property_list_add_string(dev, "Predeterminado (Interfaz USB o Micrófono del celular)", "default");
+            obs_property_list_add_string(dev, "Micrófono del celular (integrado)", "builtin");
+        } else {
+            obs_property_list_add_string(dev, "Predeterminado (automático)", "default");
+        }
+        if (kind == 0) {
+            obs_property_list_add_string(dev, "Cámara frontal", "front");
+            obs_property_list_add_string(dev, "Cámara trasera", "back");
+        }
+        if (kind == 0 || kind == 1 || kind == 4) {
+            std::string listed = query_java_devices(kind);
+            std::istringstream ss(listed);
+            std::string line;
+            while (std::getline(ss, line)) {
+                if (line.empty()) continue;
+                auto tab = line.find('\t');
+                if (tab == std::string::npos) continue;
+                std::string id = line.substr(0, tab);
+                std::string label = line.substr(tab + 1);
+                if (!id.empty() && !label.empty()) {
+                    obs_property_list_add_string(dev, label.c_str(), id.c_str());
+                }
             }
         }
     }

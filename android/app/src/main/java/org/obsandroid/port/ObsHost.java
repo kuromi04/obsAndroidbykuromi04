@@ -215,9 +215,169 @@ public final class ObsHost {
                 marker.createNewFile();
             }
             migrateDualCamUdpLowLatency(files, obsDir);
+            migrateScenesV102(files, obsDir);
         } catch (Exception e) {
             Log.w(TAG, "Failed to seed Kuromi04 DualCam config", e);
         }
+    }
+
+    private static void migrateScenesV102(File filesDir, File obsDir) {
+        File v102Marker = new File(filesDir, ".kuromi04-scenes-v102");
+        if (v102Marker.exists()) return;
+        try {
+            File scenesDir = new File(obsDir, "basic/scenes");
+            File[] sceneFiles = scenesDir.listFiles((dir, name) -> name.endsWith(".json"));
+            if (sceneFiles != null) {
+                for (File sceneFile : sceneFiles) {
+                    if (!sceneFile.isFile() || sceneFile.length() > 4 * 1024 * 1024) continue;
+                    String raw = new String(
+                        java.nio.file.Files.readAllBytes(sceneFile.toPath()),
+                        java.nio.charset.StandardCharsets.UTF_8
+                    );
+                    org.json.JSONObject root = new org.json.JSONObject(raw);
+                    org.json.JSONArray sources = root.optJSONArray("sources");
+                    if (sources == null) continue;
+                    boolean changed = false;
+                    boolean hasScreenSrc = false;
+                    boolean hasScreenPipScene = false;
+                    String frontCamUuid = null;
+                    String micUuid = null;
+                    String bgUuid = null;
+                    String frameUuid = null;
+
+                    for (int i = 0; i < sources.length(); i++) {
+                        org.json.JSONObject src = sources.optJSONObject(i);
+                        if (src == null) continue;
+                        String id = src.optString("id", "");
+                        String name = src.optString("name", "");
+                        String uuid = src.optString("uuid", "");
+                        if ("android_screen".equals(id)) hasScreenSrc = true;
+                        if ("Pantalla + Cámara Frontal (PiP)".equals(name)) hasScreenPipScene = true;
+                        if ("Cámara Frontal (GPU)".equals(name)) frontCamUuid = uuid;
+                        if ("Micrófono Principal".equals(name)) micUuid = uuid;
+                        if ("Fondo Noir Obsidiana".equals(name)) bgUuid = uuid;
+                        if ("Marco Champagne Gold".equals(name)) frameUuid = uuid;
+
+                        if ("scene".equals(id)) {
+                            org.json.JSONObject settings = src.optJSONObject("settings");
+                            org.json.JSONArray items = settings != null ? settings.optJSONArray("items") : null;
+                            if (items != null) {
+                                for (int j = 0; j < items.length(); j++) {
+                                    org.json.JSONObject item = items.optJSONObject(j);
+                                    if (item == null) continue;
+                                    String itemName = item.optString("name", "");
+                                    if ("DualCam Bridge · Trasera (UDP 5000)".equals(itemName)
+                                            && item.optInt("crop_top", 0) == 0 && item.optInt("crop_bottom", 0) == 0) {
+                                        item.put("crop_top", 493);
+                                        item.put("crop_bottom", 267);
+                                        changed = true;
+                                    } else if ("DualCam Bridge · Frontal (UDP 5001)".equals(itemName)
+                                            && item.optInt("crop_top", 0) == 0 && item.optInt("crop_bottom", 0) == 0) {
+                                        item.put("crop_top", 113);
+                                        item.put("crop_bottom", 478);
+                                        changed = true;
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    if (!hasScreenPipScene && frontCamUuid != null && !frontCamUuid.isEmpty()) {
+                        String screenUuid = "11111111-0404-4000-8000-000000000008";
+                        if (!hasScreenSrc) {
+                            org.json.JSONObject screenSrc = new org.json.JSONObject();
+                            screenSrc.put("id", "android_screen");
+                            screenSrc.put("name", "Pantalla del Dispositivo");
+                            screenSrc.put("uuid", screenUuid);
+                            org.json.JSONObject scSet = new org.json.JSONObject();
+                            scSet.put("enabled", true);
+                            scSet.put("capture_audio", true);
+                            scSet.put("auto_fit", true);
+                            screenSrc.put("settings", scSet);
+                            sources.put(screenSrc);
+                        } else {
+                            for (int i = 0; i < sources.length(); i++) {
+                                org.json.JSONObject s = sources.optJSONObject(i);
+                                if (s != null && "android_screen".equals(s.optString("id"))) {
+                                    screenUuid = s.optString("uuid", screenUuid);
+                                    break;
+                                }
+                            }
+                        }
+
+                        org.json.JSONArray items = new org.json.JSONArray();
+                        int nextId = 1;
+                        if (bgUuid != null && !bgUuid.isEmpty()) {
+                            items.put(buildSceneItem(nextId++, "Fondo Noir Obsidiana", bgUuid, true, 0, 0, 1, 1280, 720));
+                        }
+                        items.put(buildSceneItem(nextId++, "Pantalla del Dispositivo", screenUuid, false, 0, 0, 2, 1280, 720));
+                        if (frameUuid != null && !frameUuid.isEmpty()) {
+                            items.put(buildSceneItem(nextId++, "Marco Champagne Gold", frameUuid, false, 856, 446, 1, 392, 242));
+                        }
+                        items.put(buildSceneItem(nextId++, "Cámara Frontal (GPU)", frontCamUuid, false, 860, 450, 2, 384, 234));
+                        if (micUuid != null && !micUuid.isEmpty()) {
+                            items.put(buildSceneItem(nextId++, "Micrófono Principal", micUuid, false, 0, 0, 0, 0, 0));
+                        }
+
+                        org.json.JSONObject pipScene = new org.json.JSONObject();
+                        pipScene.put("id", "scene");
+                        pipScene.put("name", "Pantalla + Cámara Frontal (PiP)");
+                        pipScene.put("uuid", "22222222-0404-4000-8000-000000000005");
+                        org.json.JSONObject sceneSettings = new org.json.JSONObject();
+                        sceneSettings.put("id_counter", nextId);
+                        sceneSettings.put("custom_size", false);
+                        sceneSettings.put("items", items);
+                        pipScene.put("settings", sceneSettings);
+                        sources.put(pipScene);
+
+                        org.json.JSONArray order = root.optJSONArray("scene_order");
+                        if (order != null) {
+                            org.json.JSONObject entry = new org.json.JSONObject();
+                            entry.put("name", "Pantalla + Cámara Frontal (PiP)");
+                            order.put(entry);
+                        }
+                        changed = true;
+                    }
+
+                    if (changed) {
+                        try (FileOutputStream fos = new FileOutputStream(sceneFile)) {
+                            fos.write(root.toString(2).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                        }
+                        Log.i(TAG, "Migrated DualCam GPU crop and Screen+FrontCam PiP scene in " + sceneFile.getName());
+                    }
+                }
+            }
+            v102Marker.createNewFile();
+        } catch (Exception e) {
+            Log.w(TAG, "Failed v1.0.2 scene migration", e);
+        }
+    }
+
+    private static org.json.JSONObject buildSceneItem(
+            int id, String name, String uuid, boolean locked,
+            double x, double y, int boundsType, double bx, double by) throws org.json.JSONException {
+        org.json.JSONObject item = new org.json.JSONObject();
+        item.put("id", id);
+        item.put("name", name);
+        item.put("source_uuid", uuid);
+        item.put("visible", true);
+        item.put("locked", locked);
+        item.put("align", 5);
+        org.json.JSONObject pos = new org.json.JSONObject();
+        pos.put("x", x);
+        pos.put("y", y);
+        item.put("pos", pos);
+        org.json.JSONObject scale = new org.json.JSONObject();
+        scale.put("x", 1.0);
+        scale.put("y", 1.0);
+        item.put("scale", scale);
+        item.put("bounds_type", boundsType);
+        item.put("bounds_align", 0);
+        org.json.JSONObject bounds = new org.json.JSONObject();
+        bounds.put("x", bx);
+        bounds.put("y", by);
+        item.put("bounds", bounds);
+        return item;
     }
 
     private static void migrateDualCamUdpLowLatency(File filesDir, File obsDir) {

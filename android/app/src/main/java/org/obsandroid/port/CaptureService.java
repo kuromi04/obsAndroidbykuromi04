@@ -286,9 +286,14 @@ public final class CaptureService extends Service {
         // to background or toggling broadcast/recording never triggers a background FGS type mutation.
         // Also retain already-acquired CAMERA capability while projection/broadcast is running so
         // scene switches or transient HAL reconnects in the background keep Camera2 access.
-        boolean keepCameraType = cameraActive || (foregroundStarted
-            && (activeForegroundTypes & ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA) != 0
-            && (screenActive || qtBroadcastActive || microphoneActive));
+        boolean hasCamPerm = checkSelfPermission(android.Manifest.permission.CAMERA)
+            == android.content.pm.PackageManager.PERMISSION_GRANTED;
+        boolean appVisible = ComposeStudioActivity.isForeground() || FlutterStudioActivity.isForeground();
+        boolean keepCameraType = cameraActive || cameraDesired
+            || (hasCamPerm && appVisible && (screenActive || qtBroadcastActive || microphoneActive || sessionBgActive))
+            || (foregroundStarted
+                && (activeForegroundTypes & ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA) != 0
+                && (screenActive || qtBroadcastActive || microphoneActive || sessionBgActive));
         int types = (keepCameraType ? ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA : 0) |
             (microphoneActive ? ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE : 0) |
             (screenActive ? ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION : 0) |
@@ -619,9 +624,12 @@ public final class CaptureService extends Service {
                 stopScreenAsync(previous);
                 ScreenCaptureController.captureStopped(false);
                 foreground();
-            } else if (SCREEN.equals(action) && !screenActive) {
+            } else if (SCREEN.equals(action)) {
                 Intent consent = intent.getParcelableExtra("consent");
                 if (consent == null) throw new IllegalArgumentException("A fresh MediaProjection consent is required");
+                ScreenController previousScreen = screen;
+                screen = null;
+                stopScreenAsync(previousScreen);
                 screenActive = true;
                 try {
                     foreground();

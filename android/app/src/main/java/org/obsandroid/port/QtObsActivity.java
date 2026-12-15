@@ -1000,8 +1000,7 @@ public final class QtObsActivity extends QtActivity {
         LiveGraphicsManager.saveState();
         // Promote SPECIAL_USE keepalive in onPause() while the Activity still holds foreground/TOP state
         // on Android 14-17, avoiding ForegroundServiceStartNotAllowedException in onStop().
-        if (!isFinishing() && !FlutterStudioActivity.isForeground() && !ComposeStudioActivity.isForeground()
-                && !CaptureService.hasHardwareOrBroadcastForeground()) {
+        if (!isFinishing() && !FlutterStudioActivity.isForeground() && !ComposeStudioActivity.isForeground()) {
             try {
                 Intent keepalive = new Intent(this, CaptureService.class)
                     .setAction(CaptureService.SESSION_KEEPALIVE)

@@ -25,6 +25,9 @@
     },
     {
       "name": "Cámara Frontal (Selfie)"
+    },
+    {
+      "name": "Pantalla + Cámara Frontal (PiP)"
     }
   ],
   "sources": [
@@ -106,6 +109,16 @@
         "restart_on_activate": true,
         "buffering_mb": 0,
         "reconnect_delay_sec": 1
+      }
+    },
+    {
+      "id": "android_screen",
+      "name": "Pantalla del Dispositivo",
+      "uuid": "11111111-0404-4000-8000-000000000008",
+      "settings": {
+        "enabled": true,
+        "capture_audio": true,
+        "auto_fit": true
       }
     },
     {
@@ -441,6 +454,127 @@
           },
           {
             "id": 2,
+            "name": "Micrófono Principal",
+            "source_uuid": "11111111-0404-4000-8000-000000000005",
+            "visible": true,
+            "locked": false,
+            "align": 5,
+            "pos": {
+              "x": 0.0,
+              "y": 0.0
+            },
+            "scale": {
+              "x": 1.0,
+              "y": 1.0
+            },
+            "bounds_type": 0,
+            "bounds_align": 0,
+            "bounds": {
+              "x": 0.0,
+              "y": 0.0
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "scene",
+      "name": "Pantalla + Cámara Frontal (PiP)",
+      "uuid": "22222222-0404-4000-8000-000000000005",
+      "settings": {
+        "id_counter": 5,
+        "custom_size": false,
+        "items": [
+          {
+            "id": 1,
+            "name": "Fondo Noir Obsidiana",
+            "source_uuid": "11111111-0404-4000-8000-000000000001",
+            "visible": true,
+            "locked": true,
+            "align": 5,
+            "pos": {
+              "x": 0.0,
+              "y": 0.0
+            },
+            "scale": {
+              "x": 1.0,
+              "y": 1.0
+            },
+            "bounds_type": 1,
+            "bounds_align": 0,
+            "bounds": {
+              "x": 1280.0,
+              "y": 720.0
+            }
+          },
+          {
+            "id": 2,
+            "name": "Pantalla del Dispositivo",
+            "source_uuid": "11111111-0404-4000-8000-000000000008",
+            "visible": true,
+            "locked": false,
+            "align": 5,
+            "pos": {
+              "x": 0.0,
+              "y": 0.0
+            },
+            "scale": {
+              "x": 1.0,
+              "y": 1.0
+            },
+            "bounds_type": 2,
+            "bounds_align": 0,
+            "bounds": {
+              "x": 1280.0,
+              "y": 720.0
+            }
+          },
+          {
+            "id": 3,
+            "name": "Marco Champagne Gold",
+            "source_uuid": "11111111-0404-4000-8000-000000000002",
+            "visible": true,
+            "locked": false,
+            "align": 5,
+            "pos": {
+              "x": 856.0,
+              "y": 446.0
+            },
+            "scale": {
+              "x": 1.0,
+              "y": 1.0
+            },
+            "bounds_type": 1,
+            "bounds_align": 0,
+            "bounds": {
+              "x": 392.0,
+              "y": 242.0
+            }
+          },
+          {
+            "id": 4,
+            "name": "Cámara Frontal (GPU)",
+            "source_uuid": "11111111-0404-4000-8000-000000000004",
+            "visible": true,
+            "locked": false,
+            "align": 5,
+            "pos": {
+              "x": 860.0,
+              "y": 450.0
+            },
+            "scale": {
+              "x": 1.0,
+              "y": 1.0
+            },
+            "bounds_type": 2,
+            "bounds_align": 0,
+            "bounds": {
+              "x": 384.0,
+              "y": 234.0
+            }
+          },
+          {
+            "id": 5,
             "name": "Micrófono Principal",
             "source_uuid": "11111111-0404-4000-8000-000000000005",
             "visible": true,

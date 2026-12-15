@@ -58,11 +58,7 @@ public final class ScreenCaptureController {
     private static void request(Activity activity, boolean captureAudio, int captureMaxDim) {
         if (activity == null) return;
         new Handler(Looper.getMainLooper()).post(() -> {
-            if (activity.isFinishing() || activity.isDestroyed() || requesting) return;
-            if (CaptureService.screenActive) {
-                Toast.makeText(activity, "La captura de pantalla ya está activa.", Toast.LENGTH_SHORT).show();
-                return;
-            }
+            if ( activity.isFinishing() || activity.isDestroyed() || requesting ) return;
             if ("starting".equals(lastState)) return;
             synchronized (ScreenCaptureController.class) {
                 // Preserve an explicit request if capture callbacks change while the consent UI is open.
@@ -104,6 +100,10 @@ public final class ScreenCaptureController {
             if (!granted) manualRequest = false;
         }
         if (!granted) {
+            if (CaptureService.screenActive) {
+                lastState = "active";
+                return;
+            }
             lastState = "denied";
             Toast.makeText(activity, "Captura sin activar. Puedes reintentarlo desde Pantalla.", Toast.LENGTH_LONG).show();
             return;

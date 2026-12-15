@@ -940,8 +940,8 @@ class ComposeStudioActivity : ComponentActivity() {
     }
 
     override fun onPause() {
-        // Promote SPECIAL_USE session keepalive while Activity still holds TOP/foreground state on Android 14-17.
-        if (!switchingMode && !isFinishing && !CaptureService.hasHardwareOrBroadcastForeground()) {
+        // Promote session keepalive (and lock in CAMERA/MEDIA_PROJECTION FGS types) while Activity still holds TOP state.
+        if (!switchingMode && !isFinishing) {
             try {
                 val keepalive = Intent(this, CaptureService::class.java)
                     .setAction(CaptureService.SESSION_KEEPALIVE)
