@@ -101,6 +101,7 @@ public final class ObsHost {
         if (activity != null) {
             sAppCtx = activity.getApplicationContext();
             NativeBridge.setPerformanceHintsEnabled(GraphicsPerformanceSettings.isEnabled(sAppCtx));
+            UpdateChecker.checkIfNeeded(activity);
         }
     }
 
@@ -207,13 +208,45 @@ public final class ObsHost {
     static void ensureKuromiDefaultDualCam(Context ctx) {
         try {
             File files = ctx.getFilesDir();
+            File obsDir = new File(files, "obs-studio");
             File marker = new File(files, ".kuromi04-dualcam-v1");
             if (!marker.exists()) {
-                copyAssetsRecursive(ctx, "kuromi_default_config", new File(files, "obs-studio"));
+                copyAssetsRecursive(ctx, "kuromi_default_config", obsDir);
                 marker.createNewFile();
             }
+            migrateDualCamUdpLowLatency(files, obsDir);
         } catch (Exception e) {
             Log.w(TAG, "Failed to seed Kuromi04 DualCam config", e);
+        }
+    }
+
+    private static void migrateDualCamUdpLowLatency(File filesDir, File obsDir) {
+        File llMarker = new File(filesDir, ".kuromi04-dualcam-udp-ll-v1");
+        if (llMarker.exists()) return;
+        try {
+            File scenesDir = new File(obsDir, "basic/scenes");
+            File[] scenes = scenesDir.listFiles((dir, name) -> name.endsWith(".json"));
+            if (scenes != null) {
+                for (File sceneFile : scenes) {
+                    if (!sceneFile.isFile() || sceneFile.length() > 4 * 1024 * 1024) continue;
+                    String content = new String(
+                        java.nio.file.Files.readAllBytes(sceneFile.toPath()),
+                        java.nio.charset.StandardCharsets.UTF_8
+                    );
+                    String updated = content
+                        .replace("\"udp://127.0.0.1:5000\"", "\"udp://127.0.0.1:5000?fifo_size=65536&overrun_nonfatal=1\"")
+                        .replace("\"udp://127.0.0.1:5001\"", "\"udp://127.0.0.1:5001?fifo_size=65536&overrun_nonfatal=1\"");
+                    if (!updated.equals(content)) {
+                        try (FileOutputStream fos = new FileOutputStream(sceneFile)) {
+                            fos.write(updated.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                        }
+                        Log.i(TAG, "Migrated DualCam UDP URLs to low-latency in " + sceneFile.getName());
+                    }
+                }
+            }
+            llMarker.createNewFile();
+        } catch (Exception e) {
+            Log.w(TAG, "Failed to migrate DualCam UDP URLs", e);
         }
     }
 
