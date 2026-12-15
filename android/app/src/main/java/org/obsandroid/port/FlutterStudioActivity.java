@@ -1221,17 +1221,13 @@ public final class FlutterStudioActivity extends FlutterActivity {
 
     @Override
     protected void onPause() {
-        // Promote session keepalive (and lock in CAMERA/MEDIA_PROJECTION FGS types) while still foreground/TOP on Android 14-17.
-        if (!mSwitchingMode && !isFinishing()) {
+        // Promote session keepalive while still foreground/TOP on Android 14-17, never during UI mode switch.
+        if (!mSwitchingMode && !isFinishing() && !ObsHost.isUiSwitchReserved()) {
             try {
                 Intent keepalive = new Intent(this, CaptureService.class)
                     .setAction(CaptureService.SESSION_KEEPALIVE)
                     .putExtra("active", true);
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                    startForegroundService(keepalive);
-                } else {
-                    startService(keepalive);
-                }
+                CaptureService.startAction(this, keepalive, !CaptureService.isRunningForeground());
             } catch (Throwable t) {
                 Log.w(TAG, "Background keepalive skipped: " + t.getMessage());
             }

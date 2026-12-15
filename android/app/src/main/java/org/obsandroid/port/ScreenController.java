@@ -35,7 +35,7 @@ final class ScreenController {
     private AudioCaptureController audio;
     private int audioGeneration;
     private volatile boolean stopped;
-    private volatile int maxDimension = 1920;
+    private volatile int maxDimension = 1280;
     private int lastRawWidth = 0;
     private int lastRawHeight = 0;
     private long lastFrame;
@@ -46,10 +46,10 @@ final class ScreenController {
     private long lastBusyDropLogMs;
     ScreenController(Context context, Runnable stoppedCallback) { this.context = context; this.stoppedCallback = stoppedCallback; }
     void start(int resultCode, Intent permission, boolean captureAudio) {
-        start(resultCode, permission, captureAudio, 1920);
+        start(resultCode, permission, captureAudio, 1280);
     }
     void start(int resultCode, Intent permission, boolean captureAudio, int maxDim) {
-        this.maxDimension = (maxDim >= 720 && maxDim <= 2560) ? maxDim : 1920;
+        this.maxDimension = (maxDim >= 720 && maxDim <= 2560) ? maxDim : 1280;
         thread.start(); handler = new Handler(thread.getLooper());
         EngineRuntime.EXECUTOR.execute(() -> {
             if (stopped) return;
@@ -154,7 +154,7 @@ final class ScreenController {
             int fps = 30;
             try { fps = NativeBridge.targetVideoFps(); } catch (Throwable ignored) {}
             if (fps < 15 || fps > 60) fps = 30;
-            if (ThermalController.isEcoMode() && fps > 30) fps = 30;
+            if (ThermalController.isEcoMode() && fps > 24) fps = 24;
             minFrameIntervalNs = Math.max(15_500_000L, (1_000_000_000L / fps) - 1_500_000L);
         }
         final int maxAsync = Math.max(1, readerMaxImages - 3);
@@ -170,6 +170,8 @@ final class ScreenController {
                 }
                 return;
             }
+            // Hold last captured app frame while OBS UI is visible in single-app mode (zero GPU work + privacy shield).
+            if (ScreenCaptureController.shouldHoldFrameWhileObsVisible()) return;
             // Enforce target OBS FPS cap BEFORE GPU blit so 90/120Hz displays never blit excess frames
             // into a 30/60fps OBS canvas (closes image immediately via try-with-resources with zero GPU work).
             if (now - lastFrame < minFrameIntervalNs) return;
@@ -209,10 +211,10 @@ final class ScreenController {
         }
     }
     private float floatMaxDim() {
-        return (maxDimension >= 720 && maxDimension <= 2560) ? (float) maxDimension : 1920f;
+        return (maxDimension >= 720 && maxDimension <= 2560) ? (float) maxDimension : 1280f;
     }
     void setMaxDimension(int maxDim) {
-        int clamped = (maxDim >= 720 && maxDim <= 2560) ? maxDim : 1920;
+        int clamped = (maxDim >= 720 && maxDim <= 2560) ? maxDim : 1280;
         if (clamped == maxDimension) return;
         maxDimension = clamped;
         if (stopped || handler == null) return;

@@ -60,6 +60,9 @@ public final class QtObsActivity extends QtActivity {
     private static final String KEY_SAF_TREE_URI = "saf_export_tree_uri";
     private static final String KEY_UI_MODE = "ui_mode";
     private static volatile QtObsActivity sInstance;
+    private static volatile boolean sForeground = false;
+
+    public static boolean isForeground() { return sForeground; }
     private static volatile Context sAppCtx;
     private static volatile boolean sUserChoseQtForSession = false;
     private static volatile boolean sAutoLaunchedFlutter = false;
@@ -975,6 +978,7 @@ public final class QtObsActivity extends QtActivity {
 
     @Override
     protected void onResume() {
+        sForeground = true;
         super.onResume();
         CustomBrowserDockManager.onActivityPaused(false);
         FloatingSceneOverlay.onAppForegrounded(this);
@@ -1000,16 +1004,13 @@ public final class QtObsActivity extends QtActivity {
         LiveGraphicsManager.saveState();
         // Promote SPECIAL_USE keepalive in onPause() while the Activity still holds foreground/TOP state
         // on Android 14-17, avoiding ForegroundServiceStartNotAllowedException in onStop().
-        if (!isFinishing() && !FlutterStudioActivity.isForeground() && !ComposeStudioActivity.isForeground()) {
+        if (!isFinishing() && !ObsHost.isUiSwitchReserved()
+                && !FlutterStudioActivity.isForeground() && !ComposeStudioActivity.isForeground()) {
             try {
                 Intent keepalive = new Intent(this, CaptureService.class)
                     .setAction(CaptureService.SESSION_KEEPALIVE)
                     .putExtra("active", true);
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                    startForegroundService(keepalive);
-                } else {
-                    startService(keepalive);
-                }
+                CaptureService.startAction(this, keepalive, !CaptureService.isRunningForeground());
             } catch (Throwable t) {
                 Log.w("QtObsActivity", "Background session keepalive skipped: " + t.getMessage());
             }
@@ -1019,6 +1020,7 @@ public final class QtObsActivity extends QtActivity {
 
     @Override
     protected void onStop() {
+        sForeground = false;
         try { NativeBridge.saveAllState(); } catch (Throwable ignored) {}
         LiveGraphicsManager.saveState();
         if (!isFinishing() && !FlutterStudioActivity.isForeground() && !ComposeStudioActivity.isForeground()) {

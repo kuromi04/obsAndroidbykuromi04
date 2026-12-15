@@ -96,6 +96,12 @@ public final class ObsHost {
         }
     }
 
+    static boolean isUiSwitchReserved() {
+        synchronized (UI_SWITCH_LOCK) {
+            return sUiSwitchReserved;
+        }
+    }
+
     static void setActiveActivity(Activity activity) {
         sActivity = activity;
         if (activity != null) {

@@ -940,14 +940,13 @@ class ComposeStudioActivity : ComponentActivity() {
     }
 
     override fun onPause() {
-        // Promote session keepalive (and lock in CAMERA/MEDIA_PROJECTION FGS types) while Activity still holds TOP state.
-        if (!switchingMode && !isFinishing) {
+        // Promote session keepalive while Activity still holds TOP state, never during UI mode switch.
+        if (!switchingMode && !isFinishing && !ObsHost.isUiSwitchReserved()) {
             try {
                 val keepalive = Intent(this, CaptureService::class.java)
                     .setAction(CaptureService.SESSION_KEEPALIVE)
                     .putExtra("active", true)
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(keepalive)
-                else startService(keepalive)
+                CaptureService.startAction(this, keepalive, !CaptureService.isRunningForeground())
             } catch (_: Throwable) {}
         }
         super.onPause()

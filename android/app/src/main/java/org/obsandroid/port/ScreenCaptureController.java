@@ -20,8 +20,23 @@ public final class ScreenCaptureController {
     private static boolean videoWithAudio;
     private static boolean sourceAudio;
     private static int sourceMaxDimension;
-    private static volatile int maxDimension = 1920;
+    private static volatile int maxDimension = 1280;
     private static volatile String lastState = "stopped";
+    private static volatile String targetPackage;
+
+    static void setTargetPackage(String pkg) {
+        targetPackage = (pkg == null || pkg.isEmpty()) ? null : pkg;
+    }
+
+    static String getTargetPackage() {
+        return targetPackage;
+    }
+
+    static boolean shouldHoldFrameWhileObsVisible() {
+        return targetPackage != null && (ComposeStudioActivity.isForeground()
+            || FlutterStudioActivity.isForeground()
+            || QtObsActivity.isForeground());
+    }
 
     private ScreenCaptureController() {}
 
@@ -52,7 +67,7 @@ public final class ScreenCaptureController {
     }
 
     static void requestFromSource(Activity activity, boolean audio, int maxDim) {
-        request(activity, audio, maxDim >= 720 && maxDim <= 2560 ? maxDim : 1920);
+        request(activity, audio, maxDim >= 720 && maxDim <= 2560 ? maxDim : 1280);
     }
 
     private static void request(Activity activity, boolean captureAudio, int captureMaxDim) {
@@ -109,11 +124,28 @@ public final class ScreenCaptureController {
             return;
         }
         lastState = "starting";
+        final android.content.Context appCtx = activity.getApplicationContext();
         try {
             activity.startForegroundService(new Intent(activity, CaptureService.class)
                 .setAction(CaptureService.SCREEN).putExtra("resultCode", resultCode)
                 .putExtra("consent", consent).putExtra("audio", captureAudio)
                 .putExtra("maxDim", captureMaxDimension));
+            final String launchPkg = targetPackage;
+            if (launchPkg != null) {
+                new Handler(Looper.getMainLooper()).postDelayed(() -> {
+                    try {
+                        Intent launch = appCtx.getPackageManager().getLaunchIntentForPackage(launchPkg);
+                        if (launch != null) {
+                            launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                            appCtx.startActivity(launch);
+                            Toast.makeText(appCtx, "Transmitiendo app seleccionada · Al volver a OBS la imagen queda protegida",
+                                Toast.LENGTH_LONG).show();
+                        }
+                    } catch (Throwable t) {
+                        Log.w("ObsScreenConsent", "Could not launch selected target app: " + launchPkg, t);
+                    }
+                }, 300L);
+            }
         } catch (Exception error) {
             lastState = "error";
             Log.e("ObsScreenConsent", "Could not start the capture service", error);

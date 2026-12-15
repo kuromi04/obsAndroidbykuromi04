@@ -11,6 +11,7 @@ import android.util.Log;
 
 final class ThermalController {
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
+    private static Context appContext;
     private static PowerManager power;
     private static int appliedStatus = -1;
     private static int latestStatus;
@@ -19,15 +20,15 @@ final class ThermalController {
     private static final String KEY_ECO_MODE = "thermal_eco_mode";
     private static volatile float headroom = Float.NaN;
     private static volatile int previewLimit = 15;
-    private static volatile int browserLimit = 60;
-    private static volatile boolean ecoMode = false;
+    private static volatile int browserLimit = 30;
+    private static volatile boolean ecoMode = true;
     private static final PowerManager.OnThermalStatusChangedListener LISTENER = ThermalController::onStatus;
     private static final Runnable POLL = new Runnable() {
         @Override public void run() {
             if (power == null) return;
             try {
                 if (Build.VERSION.SDK_INT >= 30) headroom = power.getThermalHeadroom(10);
-                onStatus(power.getCurrentThermalStatus());
+                onStatus(Math.max(power.getCurrentThermalStatus(), readBatteryThermalStatus()));
             } catch (RuntimeException ignored) { }
             MAIN.postDelayed(this, 15000); // Android requires infrequent headroom requests.
         }
@@ -66,30 +67,47 @@ final class ThermalController {
 
     static void start(Context context) {
         if (context != null) {
-            ecoMode = context.getApplicationContext()
+            appContext = context.getApplicationContext();
+            ecoMode = appContext
                 .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-                .getBoolean(KEY_ECO_MODE, false);
+                .getBoolean(KEY_ECO_MODE, true);
         }
         if (power != null) {
             apply(Math.max(0, appliedStatus));
             return;
         }
         power = context.getApplicationContext().getSystemService(PowerManager.class);
-        if (power == null) { apply(0); return; }
+        if (power == null) { apply(readBatteryThermalStatus()); return; }
         try {
-            latestStatus = power.getCurrentThermalStatus();
+            latestStatus = Math.max(power.getCurrentThermalStatus(), readBatteryThermalStatus());
             apply(latestStatus);
             power.addThermalStatusListener(command -> MAIN.post(command), LISTENER);
             MAIN.post(POLL);
         } catch (RuntimeException error) {
-            apply(0);
+            apply(readBatteryThermalStatus());
             Log.w("ObsThermal", "Thermal listener unavailable; using baseline savings");
         }
     }
 
+    private static int readBatteryThermalStatus() {
+        Context ctx = appContext;
+        if (ctx == null) return 0;
+        try {
+            android.content.Intent batt = ctx.registerReceiver(
+                null, new android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED));
+            if (batt == null) return 0;
+            int tenthsC = batt.getIntExtra(android.os.BatteryManager.EXTRA_TEMPERATURE, 0);
+            if (tenthsC >= 425) return 4; // >= 42.5 °C -> CRITICAL
+            if (tenthsC >= 405) return 3; // >= 40.5 °C -> SEVERE
+            if (tenthsC >= 385) return 2; // >= 38.5 °C -> MODERATE
+            if (tenthsC >= 370) return 1; // >= 37.0 °C -> LIGHT
+        } catch (Throwable ignored) {}
+        return 0;
+    }
+
     private static void onStatus(int status) {
         if (power == null) return;
-        latestStatus = Math.max(0, status);
+        latestStatus = Math.max(Math.max(0, status), readBatteryThermalStatus());
         int effective = ThermalBudget.effectiveStatus(latestStatus, headroom, power.isPowerSaveMode());
         MAIN.removeCallbacks(RECOVER);
         if (effective >= appliedStatus) {

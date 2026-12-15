@@ -135,6 +135,10 @@ public final class CaptureService extends Service {
         if (u != null) STOP_EXECUTOR.execute(() -> { try { u.stop(); } catch (Throwable ignored) {} });
     }
     static boolean isCapturing() { return cameraActive || microphoneActive || screenActive || uvcActive || qtBroadcastActive || sessionBgActive; }
+    static boolean isRunningForeground() {
+        CaptureService svc = instance;
+        return svc != null && svc.foregroundStarted;
+    }
     static boolean hasHardwareOrBroadcastForeground() {
         return cameraActive || microphoneActive || screenActive || uvcActive || qtBroadcastActive;
     }
@@ -288,7 +292,9 @@ public final class CaptureService extends Service {
         // scene switches or transient HAL reconnects in the background keep Camera2 access.
         boolean hasCamPerm = checkSelfPermission(android.Manifest.permission.CAMERA)
             == android.content.pm.PackageManager.PERMISSION_GRANTED;
-        boolean appVisible = ComposeStudioActivity.isForeground() || FlutterStudioActivity.isForeground();
+        boolean appVisible = ComposeStudioActivity.isForeground()
+            || FlutterStudioActivity.isForeground()
+            || QtObsActivity.isForeground();
         boolean keepCameraType = cameraActive || cameraDesired
             || (hasCamPerm && appVisible && (screenActive || qtBroadcastActive || microphoneActive || sessionBgActive))
             || (foregroundStarted
@@ -316,45 +322,39 @@ public final class CaptureService extends Service {
             nb.addAction(android.R.drawable.ic_media_pause, "Detener captura", stop);
         }
         Notification notification = nb.build();
-        // If already foreground with the exact same FGS types, just update the notification without
-        // calling startForeground() again (which on Android 14-16 from background can trigger WIU checks).
-        if (foregroundStarted && activeForegroundTypes == types) {
-            try {
-                NotificationManager nm = getSystemService(NotificationManager.class);
-                if (nm != null) nm.notify(301, notification);
-            } catch (Throwable ignored) {}
-        } else {
-            try {
-                if (android.os.Build.VERSION.SDK_INT >= 29 && types != 0) {
-                    startForeground(301, notification, types);
-                } else {
-                    startForeground(301, notification);
-                }
-                foregroundStarted = true;
-                activeForegroundTypes = types;
-            } catch (Throwable t) {
-                Log.w("ObsCaptureService", "startForeground fallback (types=" + types + "): " + t.getMessage());
-                if (foregroundStarted && activeForegroundTypes != 0) {
-                    // Never downgrade an active CAMERA/MIC/MEDIA_PROJECTION FGS to SPECIAL_USE-only!
-                    try {
-                        NotificationManager nm = getSystemService(NotificationManager.class);
-                        if (nm != null) nm.notify(301, notification);
-                    } catch (Throwable ignored) {}
-                } else {
-                    try {
-                        if (android.os.Build.VERSION.SDK_INT >= 34) {
-                            startForeground(301, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
-                            activeForegroundTypes = ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE;
-                        } else {
-                            startForeground(301, notification);
-                            activeForegroundTypes = 0;
-                        }
-                        foregroundStarted = true;
-                    } catch (Throwable t2) {
-                        Log.w("ObsCaptureService", "startForeground specialUse fallback failed: " + t2.getMessage());
-                        stopSelf();
-                        return;
+        // Always call startForeground() first so any pending Context.startForegroundService() token is
+        // unconditionally satisfied (avoiding ForegroundServiceDidNotStartInTimeException). If Android 14+
+        // rejects mutating FGS from background while already foreground, fall back to NotificationManager.notify().
+        try {
+            if (android.os.Build.VERSION.SDK_INT >= 29 && types != 0) {
+                startForeground(301, notification, types);
+            } else {
+                startForeground(301, notification);
+            }
+            foregroundStarted = true;
+            activeForegroundTypes = types;
+        } catch (Throwable t) {
+            Log.w("ObsCaptureService", "startForeground fallback (types=" + types + "): " + t.getMessage());
+            if (foregroundStarted && activeForegroundTypes != 0) {
+                // Never downgrade an active CAMERA/MIC/MEDIA_PROJECTION FGS to SPECIAL_USE-only!
+                try {
+                    NotificationManager nm = getSystemService(NotificationManager.class);
+                    if (nm != null) nm.notify(301, notification);
+                } catch (Throwable ignored) {}
+            } else {
+                try {
+                    if (android.os.Build.VERSION.SDK_INT >= 34) {
+                        startForeground(301, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
+                        activeForegroundTypes = ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE;
+                    } else {
+                        startForeground(301, notification);
+                        activeForegroundTypes = 0;
                     }
+                    foregroundStarted = true;
+                } catch (Throwable t2) {
+                    Log.w("ObsCaptureService", "startForeground specialUse fallback failed: " + t2.getMessage());
+                    stopSelf();
+                    return;
                 }
             }
         }
@@ -472,14 +472,19 @@ public final class CaptureService extends Service {
                         stopCameraAsync(old);
                     }
                     cameraDesired = enabled;
-                    if (enabled && !cameraActive) {
+                    if (enabled) {
                         cameraActive = true;
-                        foreground();
                     }
                     cameraGroup.update(enabled ? devId : "[]");
+                    if (isCapturing()) foreground();
+                    else { satisfyForegroundBeforeStop(); stopSelf(); }
                     return START_NOT_STICKY;
                 }
-                if (routedCameraMode) return START_NOT_STICKY;
+                if (routedCameraMode) {
+                    if (isCapturing()) foreground();
+                    else { satisfyForegroundBeforeStop(); stopSelf(); }
+                    return START_NOT_STICKY;
+                }
                 float zoom = intent.getFloatExtra("zoom", 1.0f);
                 int exposure = intent.getIntExtra("exposure", 0);
                 if (!enabled) {

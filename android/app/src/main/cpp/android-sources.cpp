@@ -407,7 +407,7 @@ void source_defaults(void *type_data, obs_data_t *settings)
     obs_data_set_default_bool(settings, "cam_stab", true);
     obs_data_set_default_bool(settings, "cam_ae_lock", false);
     obs_data_set_default_bool(settings, "cam_torch", false);
-    obs_data_set_default_int(settings, "screen_max_res", 1920);
+    obs_data_set_default_int(settings, "screen_max_res", 1280);
     obs_data_set_default_bool(settings, "capture_audio", true);
     obs_data_set_default_bool(settings, "auto_fit", kind == 2);
     obs_data_set_default_int(settings, "fit_mode", 0);

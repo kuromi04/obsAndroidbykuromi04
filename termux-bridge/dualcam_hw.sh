@@ -27,10 +27,10 @@ LOG_FILE="$RUN_DIR/dualcam.log"
 
 BACK_PORT="${DUALCAM_BACK_PORT:-5000}"
 FRONT_PORT="${DUALCAM_FRONT_PORT:-5001}"
-FPS="${DUALCAM_FPS:-30}"
+FPS="${DUALCAM_FPS:-24}"
 MAX_SIZE="${DUALCAM_MAX_SIZE:-960}"
-BACK_BITRATE="${DUALCAM_BACK_BITRATE:-1400k}"
-FRONT_BITRATE="${DUALCAM_FRONT_BITRATE:-1100k}"
+BACK_BITRATE="${DUALCAM_BACK_BITRATE:-1200k}"
+FRONT_BITRATE="${DUALCAM_FRONT_BITRATE:-1000k}"
 
 detect_adb() {
   local explicit="${1:-}"
@@ -171,7 +171,7 @@ start_dual_cam() {
     --start-app=com.transsion.camera \
     --max-size="$MAX_SIZE" \
     --max-fps="$FPS" \
-    --video-bit-rate=2M \
+    --video-bit-rate=1500K \
     --video-codec=h264 \
     --video-codec-options=i-frame-interval=1 \
     --record="$PIPE" \
