@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   patch-manifest:
@@ -77,7 +77,21 @@ jobs:
       - name: Check thermal, preview and bitrate policies
         run: ./scripts/test-thermal-policy.ps1
       - name: Compile Java and JNI and package regression APK
+        if: "!startsWith(github.ref, 'refs/tags/v')"
         run: ./scripts/build-apk.ps1 -FlutterPath tools/flutter -RegressionApp
+      - name: Compile Java and JNI and package production APK
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          ./scripts/build-apk.ps1 -FlutterPath tools/flutter
+          $apk = Get-ChildItem -Path android/app/build/outputs/apk -Recurse -Filter "*.apk" | Select-Object -First 1
+          if (-not $apk) { throw 'Production APK not found' }
+          Copy-Item -LiteralPath $apk.FullName -Destination "obsAndroidbykuromi04-${{ github.ref_name }}.apk" -Force
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: obsAndroidbykuromi04-${{ github.ref_name }}.apk
       - uses: actions/upload-artifact@v4
         if: always()
         with:
