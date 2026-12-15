@@ -197,17 +197,29 @@ start_dual_cam() {
   ) >>"$LOG_FILE" 2>&1 &
   local ka_pid=$!
 
-  # Decodificación ligera en CPU (el decoder mediacodec requiere JVM en Termux)
-  # y codificación por hardware MediaCodec NDK (sin libx264 en CPU)
+  # Codificación estable en Termux: libx264 ultrafast/zerolatency por defecto
+  # (h264_mediacodec crashea nativamente en Termux cuando falta gralloc-mapper).
+  # Usa DUALCAM_ENCODER=mediacodec para forzar MediaCodec NDK en SoCs compatibles.
+  local enc_mode="${DUALCAM_ENCODER:-x264}"
+  local enc_back=() enc_front=() pix_fmt="yuv420p"
+  if [[ "$enc_mode" == "mediacodec" ]]; then
+    pix_fmt="nv12"
+    enc_back=(-c:v h264_mediacodec -ndk_codec 1 -g "$FPS" -b:v "$BACK_BITRATE")
+    enc_front=(-c:v h264_mediacodec -ndk_codec 1 -g "$FPS" -b:v "$FRONT_BITRATE")
+  else
+    enc_back=(-c:v libx264 -preset ultrafast -tune zerolatency -threads 2 -g "$FPS" -keyint_min "$FPS" -sc_threshold 0 -b:v "$BACK_BITRATE" -maxrate "$BACK_BITRATE" -bufsize "$BACK_BITRATE")
+    enc_front=(-c:v libx264 -preset ultrafast -tune zerolatency -threads 2 -g "$FPS" -keyint_min "$FPS" -sc_threshold 0 -b:v "$FRONT_BITRATE" -maxrate "$FRONT_BITRATE" -bufsize "$FRONT_BITRATE")
+  fi
+
   ffmpeg -hide_banner -loglevel warning \
     -fflags nobuffer -flags low_delay -probesize 65536 -analyzeduration 200000 \
     -i "$PIPE" \
     -filter_complex "[0:v]split=2[top][bot]; \
-      [top]crop=iw:trunc(ih*0.384/2)*2:0:trunc(ih*0.118/2)*2,format=nv12[front]; \
-      [bot]crop=iw:trunc(ih*0.208/2)*2:0:trunc(ih*0.514/2)*2,format=nv12[back]" \
-    -map "[back]" -c:v h264_mediacodec -ndk_codec 1 -g "$FPS" -b:v "$BACK_BITRATE" \
+      [top]crop=iw:trunc(ih*0.384/2)*2:0:trunc(ih*0.118/2)*2,format=${pix_fmt}[front]; \
+      [bot]crop=iw:trunc(ih*0.208/2)*2:0:trunc(ih*0.514/2)*2,format=${pix_fmt}[back]" \
+    -map "[back]" "${enc_back[@]}" \
       -bsf:v dump_extra -mpegts_flags +resend_headers -f mpegts "$back_url" \
-    -map "[front]" -c:v h264_mediacodec -ndk_codec 1 -g "$FPS" -b:v "$FRONT_BITRATE" \
+    -map "[front]" "${enc_front[@]}" \
       -bsf:v dump_extra -mpegts_flags +resend_headers -f mpegts "$front_url" >>"$LOG_FILE" 2>&1 &
   local ff_pid=$!
 
