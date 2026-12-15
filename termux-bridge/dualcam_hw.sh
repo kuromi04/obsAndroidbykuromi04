@@ -197,16 +197,17 @@ start_dual_cam() {
   ) >>"$LOG_FILE" 2>&1 &
   local ka_pid=$!
 
-  # Decodificación y codificación por hardware MediaCodec (sin libx264 en CPU)
+  # Decodificación ligera en CPU (el decoder mediacodec requiere JVM en Termux)
+  # y codificación por hardware MediaCodec NDK (sin libx264 en CPU)
   ffmpeg -hide_banner -loglevel warning \
     -fflags nobuffer -flags low_delay -probesize 65536 -analyzeduration 200000 \
-    -c:v h264_mediacodec -i "$PIPE" \
+    -i "$PIPE" \
     -filter_complex "[0:v]split=2[top][bot]; \
       [top]crop=iw:trunc(ih*0.384/2)*2:0:trunc(ih*0.118/2)*2,format=nv12[front]; \
       [bot]crop=iw:trunc(ih*0.208/2)*2:0:trunc(ih*0.514/2)*2,format=nv12[back]" \
-    -map "[back]" -c:v h264_mediacodec -g "$FPS" -b:v "$BACK_BITRATE" \
+    -map "[back]" -c:v h264_mediacodec -ndk_codec 1 -g "$FPS" -b:v "$BACK_BITRATE" \
       -bsf:v dump_extra -mpegts_flags +resend_headers -f mpegts "$back_url" \
-    -map "[front]" -c:v h264_mediacodec -g "$FPS" -b:v "$FRONT_BITRATE" \
+    -map "[front]" -c:v h264_mediacodec -ndk_codec 1 -g "$FPS" -b:v "$FRONT_BITRATE" \
       -bsf:v dump_extra -mpegts_flags +resend_headers -f mpegts "$front_url" >>"$LOG_FILE" 2>&1 &
   local ff_pid=$!
 
