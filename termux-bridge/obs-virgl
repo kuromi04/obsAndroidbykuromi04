@@ -1,37 +1,56 @@
 #!/data/data/com.termux/files/usr/bin/bash
-# obs-virgl — Lanzador de respaldo para OBS Studio 33.0.1 en Termux-X11
-# Activa aceleración GPU Mali mediante VirGL (OpenGL ES / ANGLE) en lugar de Mesa llvmpipe (CPU)
-# y usa el perfil optimizado con codificación hardware h264_mediacodec.
+# obs-virgl — Lanzador acelerado por GPU para OBS Studio en Termux:X11
+# Usa virgl_test_server_android (EGL/GLES nativo) -> virpipe -> Mali GPU real (OpenGL 4.3)
+# en lugar de Mesa llvmpipe (CPU) o --angle-gl.
 
 set -euo pipefail
 
 DISPLAY_NUM="${OBS_DISPLAY:-:1}"
-VIRGL_SOCK="${TMPDIR:-/data/data/com.termux/files/usr/tmp}/.virgl_test"
+TMP_DIR="${TMPDIR:-/data/data/com.termux/files/usr/tmp}"
+VIRGL_SOCK="${TMP_DIR}/.virgl_test"
+X11_SOCK="${TMP_DIR}/.X11-unix/X${DISPLAY_NUM#:}"
 
-# 1. Verifica que Termux:X11 esté activo en el display
-if ! pgrep -f "termux-x11.*${DISPLAY_NUM}" >/dev/null 2>&1; then
-  echo "[obs-virgl] Iniciando servidor Termux-X11 en ${DISPLAY_NUM}..."
+termux-wake-lock 2>/dev/null || true
+
+# 1. Inicia Termux:X11 si no está activo en el display
+if [[ ! -S "${X11_SOCK}" ]] || ! pgrep -f "termux-x11.*${DISPLAY_NUM}" >/dev/null 2>&1; then
+  echo "[obs-virgl] Iniciando servidor Termux:X11 en ${DISPLAY_NUM}..."
   termux-x11 "${DISPLAY_NUM}" >/dev/null 2>&1 &
-  sleep 2
+  for _ in 1 2 3 4 5; do
+    [[ -S "${X11_SOCK}" ]] && break
+    sleep 1
+  done
 fi
 
 am start --user 0 -n com.termux.x11/com.termux.x11.MainActivity >/dev/null 2>&1 || true
 
-# 2. Inicia el servidor GPU VirGL Android (puente OpenGL -> OpenGL ES Mali)
+# Desactiva compositor por software en xfwm4 del host para máxima fluidez
+if command -v xfconf-query >/dev/null 2>&1; then
+  DISPLAY="${DISPLAY_NUM}" xfconf-query -c xfwm4 -p /general/use_compositing -s false >/dev/null 2>&1 || true
+  DISPLAY="${DISPLAY_NUM}" xfconf-query -c xfwm4 -p /general/vblank_mode -s off >/dev/null 2>&1 || true
+fi
+
+# 2. Inicia virgl_test_server_android en modo EGL/GLES nativo (sin --angle-gl)
 if command -v virgl_test_server_android >/dev/null 2>&1; then
+  if pgrep -f "virgl_test_server_android.*--angle-gl" >/dev/null 2>&1; then
+    pkill -f "virgl_test_server_android" 2>/dev/null || true
+    sleep 0.5
+  fi
   if ! pgrep -f "virgl_test_server_android" >/dev/null 2>&1; then
-    echo "[obs-virgl] Activando aceleración GPU (virgl_test_server_android sobre OpenGL ES Mali)..."
-    virgl_test_server_android --angle-gl >/dev/null 2>&1 &
-    sleep 1
-    if ! pgrep -f "virgl_test_server_android" >/dev/null 2>&1; then
-      virgl_test_server_android >/dev/null 2>&1 &
-      sleep 1
-    fi
+    rm -f "${VIRGL_SOCK}" 2>/dev/null || true
+    echo "[obs-virgl] Activando GPU nativa (virgl_test_server_android EGL/GLES)..."
+    virgl_test_server_android >/dev/null 2>&1 &
+    for _ in 1 2 3 4 5; do
+      [[ -S "${VIRGL_SOCK}" ]] && break
+      sleep 0.5
+    done
   fi
   export GALLIUM_DRIVER=virpipe
   export MESA_GL_VERSION_OVERRIDE=4.3
-  export MESA_GLES_VERSION_OVERRIDE=3.2
-  echo "[obs-virgl] Renderizador GPU activo: GALLIUM_DRIVER=virpipe"
+  export MESA_GLES_VERSION_OVERRIDE=3.1
+  export MESA_NO_ERROR=1
+  export vblank_mode=0
+  echo "[obs-virgl] GPU activa: GALLIUM_DRIVER=virpipe (OpenGL 4.3 / Mali EGL)"
 else
   echo "[obs-virgl] Aviso: virgl_test_server_android no encontrado; usando fallback Mesa."
 fi
@@ -39,10 +58,16 @@ fi
 export DISPLAY="${DISPLAY_NUM}"
 export PULSE_SERVER=127.0.0.1
 
-# Inicia PulseAudio si no está corriendo
+# 3. Inicia PulseAudio TCP si no está corriendo
 if ! pgrep -x pulseaudio >/dev/null 2>&1; then
   pulseaudio --start --load="module-native-protocol-tcp auth-ip-acl=127.0.0.1 auth-anonymous=1" --exit-idle-time=-1 2>/dev/null || true
 fi
 
-echo "[obs-virgl] Abriendo OBS Studio (Respaldo Termux-X11 acelerado)..."
+# 4. Soporte opcional de MangoHud (OBS_MANGOHUD=1 obs-virgl)
+if [[ "${OBS_MANGOHUD:-0}" == "1" ]] && command -v mangohud >/dev/null 2>&1; then
+  echo "[obs-virgl] Abriendo OBS Studio con MangoHud + VirGL..."
+  exec mangohud obs "$@"
+fi
+
+echo "[obs-virgl] Abriendo OBS Studio (Termux:X11 + VirGL GPU)..."
 exec obs "$@"

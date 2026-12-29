@@ -84,7 +84,6 @@ public final class ScreenCaptureController {
                             if (ev.getEventType() == android.app.usage.UsageEvents.Event.ACTIVITY_RESUMED) {
                                 String pkg = ev.getPackageName();
                                 if (pkg != null && !pkg.isEmpty()
-                                        && !"com.android.systemui".equals(pkg)
                                         && !"com.google.android.permissioncontroller".equals(pkg)
                                         && !"com.android.permissioncontroller".equals(pkg)) {
                                     latestResumed = pkg;

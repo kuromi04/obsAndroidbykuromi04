@@ -314,9 +314,11 @@ public final class ScreenCapturePermissionActivity extends Activity {
         try {
             MediaProjectionManager manager = getSystemService(MediaProjectionManager.class);
             if (manager == null) throw new IllegalStateException("MediaProjection unavailable");
-            Intent captureIntent = (android.os.Build.VERSION.SDK_INT >= 34 && targetPkg == null)
-                ? manager.createScreenCaptureIntent(android.media.projection.MediaProjectionConfig.createConfigForUserChoice())
-                : manager.createScreenCaptureIntent();
+            Intent captureIntent = (android.os.Build.VERSION.SDK_INT >= 34 && targetPkg != null)
+                ? manager.createScreenCaptureIntent(android.media.projection.MediaProjectionConfig.createConfigForDefaultDisplay())
+                : (android.os.Build.VERSION.SDK_INT >= 34
+                    ? manager.createScreenCaptureIntent(android.media.projection.MediaProjectionConfig.createConfigForUserChoice())
+                    : manager.createScreenCaptureIntent());
             startActivityForResult(captureIntent, SCREEN_PERMISSION);
         } catch (Exception error) {
             Log.e("ObsScreenConsent", "Android could not show the consent dialog", error);
